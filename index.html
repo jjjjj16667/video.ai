@@ -1,262 +1,152 @@
 <!DOCTYPE html>
 <html lang="ja">
-  <head>
-    <meta charset="UTF-8" />
-    <title>AI Video Studio</title>
-    <script src="https://tailwindcss.com"></script>
-    <script src="https://unpkg.com"></script>
-    <script src="https://unpkg.com"></script>
-    <style>
-      body {
-        margin: 0;
-        overflow: hidden;
-        background: #0f172a;
-        color: white;
-        font-family: sans-serif;
-      }
-      canvas {
-        position: fixed;
-        inset: 0;
-        z-index: 0;
-      }
-      #app {
-        position: relative;
-        z-index: 10;
-      }
-    </style>
-  </head>
-  <body class="flex items-center justify-center min-h-screen">
-    <canvas id="bg"></canvas>
+<head>
+<meta charset="UTF-8">
+<title>AI Video Studio</title>
+<style>
+body { margin: 0; overflow: hidden; background: #0f172a; color: white; font-family: sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+canvas { position: fixed; inset: 0; z-index: 0; }
+#app { position: relative; z-index: 10; width: 100%; max-width: 400px; padding: 32px; background: rgba(15, 23, 42, 0.9); border-radius: 16px; border: 1px solid #334155; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5); }
+.hidden { display: none !important; }
+input { width: 100%; box-sizing: border-box; padding: 10px; margin-bottom: 10px; background: #1e293b; border: 1px solid #334155; border-radius: 8px; color: white; font-size: 14px; }
+button { width: 100%; padding: 10px; border: none; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; margin-bottom: 8px; }
+.btn-primary { background: #4f46e5; color: white; }
+.btn-secondary { background: #334155; color: white; }
+.btn-white { background: white; color: #0f172a; }
+.flex { display: flex; gap: 8px; }
+.text-center { text-align: center; }
+.text-xs { font-size: 12px; color: #94a3b8; }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
 
-    <div
-      id="app"
-      class="w-full max-w-md p-8 bg-slate-900/90 backdrop-blur rounded-2xl border border-slate-700 shadow-2xl"
-    >
-      <!-- 初期設定画面 -->
-      <div id="setup-view" class="hidden space-y-3">
-        <h1 class="text-xl font-bold text-center">初期設定（初回のみ）</h1>
-        <p class="text-xs text-slate-400 text-center">
-          Supabaseの Project URL と anon key を入力
-        </p>
-        <input
-          id="s-url"
-          type="text"
-          placeholder="Project URL"
-          class="w-full p-2 bg-slate-800 border border-slate-700 rounded text-sm"
-        />
-        <input
-          id="s-key"
-          type="text"
-          placeholder="anon public key"
-          class="w-full p-2 bg-slate-800 border border-slate-700 rounded text-sm"
-        />
-        <button
-          onclick="saveSetup()"
-          class="w-full py-2 bg-indigo-600 hover:bg-indigo-500 rounded font-bold text-sm"
-        >
-          保存して開始
-        </button>
-      </div>
+<div id="app">
+  <!-- 初期設定 -->
+  <div id="setup-view" class="hidden">
+    <h2 class="text-center" style="margin-top:0;">初期設定（初回のみ）</h2>
+    <p class="text-xs text-center">Supabaseの Project URL と anon key を入力</p>
+    <input id="s-url" type="text" placeholder="Project URL">
+    <input id="s-key" type="text" placeholder="anon public key">
+    <button class="btn-primary" onclick="saveSetup()">保存して開始</button>
+  </div>
 
-      <!-- ログイン画面 -->
-      <div id="auth-view" class="hidden space-y-3">
-        <div class="text-right">
-          <button
-            onclick="resetSetup()"
-            class="text-xs text-slate-500 hover:text-white"
-          >
-            API再設定
-          </button>
-        </div>
-        <h1 class="text-2xl font-bold text-center mb-4">AI Video Studio</h1>
-        <button
-          onclick="oauth('google')"
-          class="w-full py-2 bg-white text-slate-900 rounded font-bold text-sm"
-        >
-          Googleでログイン
-        </button>
-        <button
-          onclick="oauth('github')"
-          class="w-full py-2 bg-slate-800 border border-slate-600 rounded font-bold text-sm"
-        >
-          GitHubでログイン
-        </button>
-        <hr class="border-slate-700 my-3" />
-        <input
-          id="email"
-          type="email"
-          placeholder="メールアドレス"
-          class="w-full p-2 bg-slate-800 border border-slate-700 rounded text-sm"
-        />
-        <input
-          id="pass"
-          type="password"
-          placeholder="パスワード（6文字以上）"
-          class="w-full p-2 bg-slate-800 border border-slate-700 rounded text-sm"
-        />
-        <div class="flex gap-2">
-          <button
-            onclick="emailLogin()"
-            class="flex-1 py-2 bg-indigo-600 rounded font-bold text-sm"
-          >
-            ログイン
-          </button>
-          <button
-            onclick="emailSignUp()"
-            class="flex-1 py-2 bg-slate-700 rounded font-bold text-sm"
-          >
-            新規登録
-          </button>
-        </div>
-      </div>
-
-      <!-- ログイン後画面 -->
-      <div id="studio-view" class="hidden space-y-4">
-        <div class="flex justify-between text-xs">
-          <span class="text-indigo-400">● ログイン中</span>
-          <button onclick="logout()" class="text-slate-400 underline">
-            ログアウト
-          </button>
-        </div>
-        <div class="p-3 bg-slate-800 rounded-lg space-y-2">
-          <label class="text-xs text-slate-400">ユーザー名</label>
-          <div class="flex gap-2">
-            <input
-              id="uname"
-              type="text"
-              placeholder="ユーザー名を入力"
-              class="flex-1 p-1.5 bg-slate-900 border border-slate-700 rounded text-sm"
-            />
-            <button
-              onclick="saveName()"
-              class="px-3 py-1.5 bg-indigo-600 rounded text-xs font-bold"
-            >
-              保存
-            </button>
-          </div>
-        </div>
-        <div
-          class="p-6 border-2 border-dashed border-slate-700 rounded-lg text-center text-xs text-slate-400"
-        >
-          動画生成スタジオ（準備完了）
-        </div>
-      </div>
-
-      <p id="msg" class="mt-4 text-xs text-center text-amber-400"></p>
+  <!-- ログイン画面 -->
+  <div id="auth-view" class="hidden">
+    <div style="text-align:right;"><span class="text-xs" style="cursor:pointer;text-decoration:underline;" onclick="resetSetup()">API再設定</span></div>
+    <h1 class="text-center" style="margin-top:0;">AI Video Studio</h1>
+    <button class="btn-white" onclick="oauth('google')">Googleでログイン</button>
+    <button class="btn-secondary" onclick="oauth('github')">GitHubでログイン</button>
+    <hr style="border-color:#334155; margin: 16px 0;">
+    <input id="email" type="email" placeholder="メールアドレス">
+    <input id="pass" type="password" placeholder="パスワード（6文字以上）">
+    <div class="flex">
+      <button class="btn-primary" onclick="emailLogin()">ログイン</button>
+      <button class="btn-secondary" onclick="emailSignUp()">新規登録</button>
     </div>
+  </div>
 
-    <script>
-      let sb = null;
-      const msg = (t) => (document.getElementById('msg').textContent = t);
-      const show = (id) => {
-        ['setup-view', 'auth-view', 'studio-view'].forEach((v) =>
-          document.getElementById(v).classList.add('hidden')
-        );
-        document.getElementById(id).classList.remove('hidden');
-      };
+  <!-- ログイン後画面 -->
+  <div id="studio-view" class="hidden">
+    <div class="flex" style="justify-content:space-between; align-items:center; margin-bottom:16px;">
+      <span style="color:#818cf8; font-size:12px; font-weight:bold;">● ログイン中</span>
+      <span class="text-xs" style="cursor:pointer;text-decoration:underline;" onclick="logout()">ログアウト</span>
+    </div>
+    <div style="background:#1e293b; padding:12px; border-radius:8px; margin-bottom:16px;">
+      <div class="text-xs" style="margin-bottom:6px;">ユーザー名</div>
+      <div class="flex">
+        <input id="uname" type="text" placeholder="ユーザー名を入力" style="margin-bottom:0;">
+        <button class="btn-primary" onclick="saveName()" style="width:80px; margin-bottom:0;">保存</button>
+      </div>
+    </div>
+    <div style="border:2px dashed #334155; padding:24px; border-radius:8px;" class="text-center text-xs">
+      動画生成スタジオ（準備完了）
+    </div>
+  </div>
 
-      function init() {
-        const u = localStorage.getItem('sb_u'),
-          k = localStorage.getItem('sb_k');
-        if (!u || !k) return show('setup-view');
-        sb = window.supabase.createClient(u, k);
-        sb.auth.onAuthStateChange((_, s) => {
-          if (s) {
-            show('studio-view');
-            loadName(s.user.id);
-          } else show('auth-view');
-        });
-      }
+  <p id="msg" class="text-center" style="color:#fbbf24; font-size:12px; min-height:16px; margin-bottom:0;"></p>
+</div>
 
-      function saveSetup() {
-        const u = document.getElementById('s-url').value.trim();
-        const k = document.getElementById('s-key').value.trim();
-        if (!u || !k) return msg('両方入力してください');
-        localStorage.setItem('sb_u', u);
-        localStorage.setItem('sb_k', k);
-        msg('');
-        init();
-      }
-      function resetSetup() {
-        localStorage.clear();
-        init();
-      }
-      async function oauth(p) {
-        const { error } = await sb.auth.signInWithOAuth({
-          provider: p,
-          options: { redirectTo: window.location.origin },
-        });
-        if (error) msg(error.message);
-      }
-      async function emailSignUp() {
-        const email = document.getElementById('email').value,
-          password = document.getElementById('pass').value;
-        const { error } = await sb.auth.signUp({
-          email,
-          password,
-          options: { emailRedirectTo: window.location.origin },
-        });
-        msg(error ? error.message : '認証メールを送信しました！');
-      }
-      async function emailLogin() {
-        const email = document.getElementById('email').value,
-          password = document.getElementById('pass').value;
-        const { error } = await sb.auth.signInWithPassword({ email, password });
-        if (error) msg(error.message);
-      }
-      async function logout() {
-        await sb.auth.signOut();
-        msg('ログアウトしました');
-      }
-      async function loadName(id) {
-        const { data } = await sb
-          .from('profiles')
-          .select('username')
-          .eq('id', id)
-          .single();
-        if (data?.username)
-          document.getElementById('uname').value = data.username;
-      }
-      async function saveName() {
-        const username = document.getElementById('uname').value.trim();
-        if (!username) return msg('名前を入力してください');
-        const {
-          data: { user },
-        } = await sb.auth.getUser();
-        const { error } = await sb
-          .from('profiles')
-          .upsert({ id: user.id, username });
-        msg(
-          error ? 'エラー（重複している可能性があります）' : '保存しました！'
-        );
-      }
+<script>
+// 外部ライブラリを安全に読み込む
+function loadScript(src) {
+  return new Promise((resolve) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = resolve;
+    document.head.appendChild(s);
+  });
+}
 
-      // Three.js
-      const scene = new THREE.Scene();
-      const cam = new THREE.PerspectiveCamera(
-        75,
-        innerWidth / innerHeight,
-        0.1,
-        1000
-      );
-      const ren = new THREE.WebGLRenderer({
-        canvas: document.getElementById('bg'),
-        alpha: true,
-      });
-      ren.setSize(innerWidth, innerHeight);
-      const mesh = new THREE.Mesh(
-        new THREE.TorusKnotGeometry(10, 3, 100, 16),
-        new THREE.MeshBasicMaterial({ color: 0x4f46e5, wireframe: true })
-      );
-      scene.add(mesh);
-      cam.position.z = 30;
-      (function loop() {
-        requestAnimationFrame(loop);
-        mesh.rotation.x += 0.005;
-        mesh.rotation.y += 0.008;
-        ren.render(scene, cam);
-      })();
-      init();
-    </script>
-  </body>
+let sb = null;
+const msg = (t) => document.getElementById('msg').textContent = t;
+const show = (id) => {
+  ['setup-view', 'auth-view', 'studio-view'].forEach(v => document.getElementById(v).classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+};
+async function start() {
+  await loadScript('https://' + 'cdn.jsdelivr.net' + '/npm/@supabase/supabase-js@2');
+  await loadScript('https://' + 'cdn.jsdelivr.net' + '/npm/three@0.128.0/build/three.min.js');
+  initThree();
+  initAuth();
+}
+
+function initAuth() {
+  const u = localStorage.getItem('sb_u'), k = localStorage.getItem('sb_k');
+  if (!u || !k) return show('setup-view');
+  sb = window.supabase.createClient(u, k);
+  sb.auth.onAuthStateChange((_, s) => {
+    if (s) { show('studio-view'); loadName(s.user.id); }
+    else show('auth-view');
+  });
+}
+
+function saveSetup() {
+  const u = document.getElementById('s-url').value.trim();
+  const k = document.getElementById('s-key').value.trim();
+  if (!u || !k) return msg('両方入力してください');
+  localStorage.setItem('sb_u', u); localStorage.setItem('sb_k', k);
+  msg(''); initAuth();
+}
+function resetSetup() { localStorage.clear(); initAuth(); }
+async function oauth(p) {
+  const { error } = await sb.auth.signInWithOAuth({ provider: p, options: { redirectTo: window.location.origin } });
+  if (error) msg(error.message);
+}
+async function emailSignUp() {
+  const email = document.getElementById('email').value, password = document.getElementById('pass').value;
+  const { error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } });
+  msg(error ? error.message : '認証メールを送信しました！');
+}
+async function emailLogin() {
+  const email = document.getElementById('email').value, password = document.getElementById('pass').value;
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) msg(error.message);
+}
+async function logout() { await sb.auth.signOut(); msg('ログアウトしました'); }
+async function loadName(id) {
+  const { data } = await sb.from('profiles').select('username').eq('id', id).single();
+  if (data && data.username) document.getElementById('uname').value = data.username;
+}
+async function saveName() {
+  const username = document.getElementById('uname').value.trim();
+  if (!username) return msg('名前を入力してください');
+  const { data: { user } } = await sb.auth.getUser();
+  const { error } = await sb.from('profiles').upsert({ id: user.id, username });
+  msg(error ? 'エラー（重複している可能性があります）' : '保存しました！');
+}
+
+function initThree() {
+  const scene = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 1000);
+  const ren = new THREE.WebGLRenderer({ canvas: document.getElementById('bg'), alpha: true });
+  ren.setSize(innerWidth, innerHeight);
+  const mesh = new THREE.Mesh(new THREE.TorusKnotGeometry(10, 3, 100, 16), new THREE.MeshBasicMaterial({ color: 0x4f46e5, wireframe: true }));
+  scene.add(mesh); cam.position.z = 30;
+  (function loop() { requestAnimationFrame(loop); mesh.rotation.x += 0.005; mesh.rotation.y += 0.008; ren.render(scene, cam); })();
+}
+
+start();
+</script>
+</body>
 </html>
