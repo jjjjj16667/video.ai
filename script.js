@@ -437,6 +437,7 @@ async function sendInlineChat(target) {
     if (!res.ok) throw new Error(data.error || 'AI応答エラー');
 
     const generatedPrompt = data.reply.trim();
+    // 上のプロンプト入力欄に自動でセット！
     document.getElementById(target + '-pr').value = generatedPrompt;
     document.getElementById(loadId).innerHTML = `✨ <strong>上のプロンプト欄に自動反映しました！</strong><br><span class="xs">${generatedPrompt}</span>`;
   } catch (e) {
