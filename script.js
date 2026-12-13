@@ -30,10 +30,9 @@ async function init() {
         : `<img src="${q.get('m')}">`;
     return;
   }
-
-  const u = localStorage.getItem('sb_u'), k = localStorage.getItem('sb_k');
-  if (!u || !k) return show('v-setup');
-  sb = window.supabase.createClient(u, k);
+  
+  const u = 'https://' + 'fukfqqdsvltlgbavqaxe.supabase.co';
+  const k = 'ここにあなたのsb_publishable_...（Publishable key）を貼り付け';
 
   sb.auth.onAuthStateChange(async (_, s) => {
     if (!s) return show('v-auth');
@@ -43,9 +42,14 @@ async function init() {
 }
 
 async function loadProf() {
-  const { data } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle();
-  if (!data || !data.username) return show('v-onboard');
-  if (data.is_banned) return show('v-ban');
+  const { data: codes } = await sb.from('promo_codes').select('*').order('created_at', { ascending: false });
+  document.getElementById('adm-codes-list').innerHTML =
+    (codes || []).map((c) => `
+      <div class="btw" style="padding:4px 0; border-bottom:1px solid #334155;">
+        <span>🎁 <strong>${c.code}</strong> (+${c.reward}💎 / 使用:${c.used_count})</span>
+        <button class="ba" style="padding:2px 8px; font-size:11px;" onclick="delPromoCode('${c.code}')">削除</button>
+      </div>
+    `).join('') || '発行済みコード: なし';
 
   prof = data;
   document.getElementById('d-name').textContent = '@' + data.username;
