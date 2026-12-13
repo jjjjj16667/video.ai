@@ -3,7 +3,7 @@
 無料でAIチャット・AI画像生成・3D動画生成・SNS投稿が楽しめるクリエイティブWebアプリです！
 
 ## 🌐 アプリにアクセスして遊ぶ
-👉 **[AI Creative Studio & SNS を開く](https://workers.dev)**
+👉 **[AI Creative Studio & SNS を開く](https://video-ai.jjjjj-16667.workers.dev/)**
 
 ## ✨ 主な機能
 * **💬 付け足しAIチャット（無料・0💎）**：日本語でアイデアをどんどん付け足すと、AIが自動で英語プロンプトに翻訳・統合して生成欄にセットします。
