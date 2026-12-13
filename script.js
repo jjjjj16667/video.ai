@@ -76,7 +76,7 @@ async function loadAiModels() {
 // ==========================================
 // 付け足しAIチャット（0💎・無料使い放題）
 // ==========================================
-function sendChat() {
+async function sendChat() {
   const input = document.getElementById('chat-in');
   const text = input.value.trim();
   if (!text) return msg('メッセージを入力してください');
@@ -84,12 +84,24 @@ function sendChat() {
   chatContext.push(text);
   const combinedPrompt = chatContext.join('、さらに ');
   const box = document.getElementById('chat-box');
-
   box.innerHTML += `<div class="chat-msg chat-user">${text}</div>`;
-  box.innerHTML += `<div class="chat-msg chat-ai">✨ 要素を付け足しました！現在の統合プロンプト：<br><strong style="color:#a5b4fc;">「${combinedPrompt}」</strong><br><span class="xs">（さらに付け足すか、下のボタンで動画・画像生成へ送れます）</span></div>`;
+  const loadingId = 'ai-load-' + Date.now();
+  box.innerHTML += `<div id="${loadingId}" class="chat-msg chat-ai">🤖 AIがアイデアを練っています...</div>`;
   box.scrollTop = box.scrollHeight;
   input.value = '';
-  msg('');
+
+  try {
+    const res = await fetch('https://workers.dev', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'chat', prompt: combinedPrompt })
+    });
+    const data = await res.json();
+    document.getElementById(loadingId).innerHTML = `✨ <strong>AIの提案：</strong><br>${data.reply}<br><hr style="border-color:#334155;margin:6px 0"><span class="xs">現在の統合指示: 「${combinedPrompt}」</span>`;
+  } catch (e) {
+    document.getElementById(loadingId).textContent = '通信エラー: ' + e.message;
+  }
+  box.scrollTop = box.scrollHeight;
 }
 
 function clearChat() {
