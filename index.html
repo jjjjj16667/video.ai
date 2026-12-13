@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>What AI</title>
+  <title>AI Creative Studio & SNS</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -69,14 +69,14 @@
         </div>
       </div>
 
-      <!-- メニュータブ（チャット追加！） -->
+      <!-- メニュータブ -->
       <div class="tabs">
         <button id="t-sns" class="tab on" onclick="tab('sns')">🌐 SNS投稿</button>
         <button id="t-chat" class="tab" onclick="tab('chat')">💬 AIチャット(無料)</button>
         <button id="t-vid" class="tab" onclick="tab('vid')">🎬 動画生成</button>
         <button id="t-img" class="tab" onclick="tab('img')">🎨 画像生成</button>
         <button id="t-mail" class="tab" onclick="tab('mail')">📩 お知らせ・コード</button>
-        <button id="t-prof" class="tab" onclick="tab('prof')">👤 設定</button>
+        <button id="t-prof" class="tab" onclick="tab('prof')">👤 設定・報告</button>
       </div>
 
       <!-- パネル1：SNSタイムライン -->
@@ -91,7 +91,7 @@
         <div id="feed">読み込み中...</div>
       </div>
 
-      <!-- パネル2：AIチャット（無料・付け足し式） -->
+      <!-- パネル2：AIチャット（無料） -->
       <div id="p-chat" class="card hidden">
         <div class="btw" style="margin-bottom:8px;">
           <h3 style="margin:0;">💬 付け足しAIチャット（消費: 0💎）</h3>
@@ -111,7 +111,7 @@
         </div>
       </div>
 
-      <!-- パネル3：AI動画生成（付け足しAIチャット合体版） -->
+      <!-- パネル3：AI動画生成（合体チャット付き） -->
       <div id="p-vid" class="card hidden">
         <h3 style="margin-top:0;">🎬 AI動画生成スタジオ</h3>
         <select id="vid-model-sel"></select>
@@ -133,7 +133,7 @@
         </div>
       </div>
 
-      <!-- パネル4：AI画像生成（付け足しAIチャット合体版） -->
+      <!-- パネル4：AI画像生成（合体チャット付き） -->
       <div id="p-img" class="card hidden">
         <h3 style="margin-top:0;">🎨 AI画像生成スタジオ</h3>
         <select id="img-model-sel"></select>
@@ -167,15 +167,6 @@
         <div id="mail-list">読み込み中...</div>
       </div>
 
-      <!-- パネル6：プロフィール設定 -->
-      <div id="p-prof" class="card hidden">
-        <h3 style="margin-top:0;">ユーザー名の変更</h3>
-        <div class="flex">
-          <input id="e-uname" type="text" style="margin-bottom:0;" />
-          <button class="bp" onclick="updName()">保存</button>
-        </div>
-      </div>
-      
       <!-- パネル6：プロフィール設定 ＆ フィードバック -->
       <div id="p-prof" class="card hidden">
         <h3 style="margin-top:0;">ユーザー名の変更</h3>
@@ -194,11 +185,11 @@
         <button class="bg-green" onclick="sendFeedback()">運営に送信する</button>
       </div>
 
-      <!-- パネル7：開発者ツール（AI追加機能つき！） -->
+      <!-- パネル7：開発者ツール（管理者専用） -->
       <div id="p-admin" class="card hidden">
         <h3 style="margin-top:0; color:#f87171;">🛠️ 開発者ツール</h3>
 
-        <!-- 新機能：AIモデルの追加・管理 -->
+        <!-- AIモデルの追加・管理 -->
         <div style="background:#1e293b; padding:12px; border-radius:8px; margin-bottom:14px;">
           <strong>🤖 新しいAIモデルを付け足す</strong>
           <div class="flex" style="margin-top:8px; flex-wrap:wrap;">
@@ -247,13 +238,12 @@
           <strong>👥 プレイヤー一覧（個別配布 ＆ BAN）</strong>
           <div id="adm-users" style="margin-top:8px;"></div>
         </div>
-        
+
         <!-- フィードバック受信箱 -->
         <div style="background:#1e293b; padding:12px; border-radius:8px; margin-top:14px;">
           <strong>📝 ユーザーからのフィードバック一覧</strong>
           <div id="adm-fb-list" style="margin-top:8px;"></div>
         </div>
-
       </div>
     </div>
 
