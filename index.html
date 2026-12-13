@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Creative Studio & SNS</title>
+  <title>What AI</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -41,14 +41,14 @@
       <button class="bp" style="width:100%;" onclick="setOnboard()">この名前で始める</button>
     </div>
 
-    <!-- 4. BAN（アカウント凍結）画面 -->
+    <!-- 4. BAN画面 -->
     <div id="v-ban" class="card hidden" style="max-width:400px; margin:50px auto; text-align:center;">
       <h2 style="color:#f87171; margin-top:0;">⛔ アカウント凍結中</h2>
       <p class="xs">規約違反により、このアカウントの利用は停止されています。</p>
       <button class="bs" onclick="logout()">ログアウト</button>
     </div>
 
-    <!-- 5. シアターモード（新しいタブ専用） -->
+    <!-- 5. シアターモード -->
     <div id="v-theater" class="card hidden" style="text-align:center;">
       <h2 style="margin-top:0;">🎬 シアターモード</h2>
       <div id="t-box"></div>
@@ -58,7 +58,6 @@
 
     <!-- 6. メインアプリ画面 -->
     <div id="v-main" class="hidden">
-      <!-- ヘッダー -->
       <div class="card btw">
         <div>
           <strong id="d-name" style="font-size:16px;">---</strong>
@@ -70,9 +69,10 @@
         </div>
       </div>
 
-      <!-- メニュータブ -->
+      <!-- メニュータブ（チャット追加！） -->
       <div class="tabs">
         <button id="t-sns" class="tab on" onclick="tab('sns')">🌐 SNS投稿</button>
+        <button id="t-chat" class="tab" onclick="tab('chat')">💬 AIチャット(無料)</button>
         <button id="t-vid" class="tab" onclick="tab('vid')">🎬 動画生成</button>
         <button id="t-img" class="tab" onclick="tab('img')">🎨 画像生成</button>
         <button id="t-mail" class="tab" onclick="tab('mail')">📩 お知らせ・コード</button>
@@ -91,23 +91,45 @@
         <div id="feed">読み込み中...</div>
       </div>
 
-      <!-- パネル2：AI動画生成 -->
+      <!-- パネル2：AIチャット（無料・付け足し式） -->
+      <div id="p-chat" class="card hidden">
+        <div class="btw" style="margin-bottom:8px;">
+          <h3 style="margin:0;">💬 付け足しAIチャット（消費: 0💎）</h3>
+          <button class="bs" style="font-size:11px; padding:4px 8px;" onclick="clearChat()">履歴リセット</button>
+        </div>
+        <select id="chat-model-sel"></select>
+        <div id="chat-box" class="chat-box">
+          <div class="chat-msg chat-ai">こんにちは！作りたい動画や画像のアイデアを教えてください。「〇〇も付け足して！」と続けて指示するとどんどん内容を膨らませます（ダイヤは減りません）。</div>
+        </div>
+        <textarea id="chat-in" rows="2" placeholder="例：宇宙を泳ぐクジラの動画にしたい / それにサイバーパンクな音楽も付け足して！"></textarea>
+        <div class="btw">
+          <button class="bp" onclick="sendChat()">送信 / 付け足す</button>
+          <div class="flex">
+            <button class="bs" style="font-size:11px;" onclick="sendToStudio('vid')">🎬 動画生成へ送る</button>
+            <button class="bs" style="font-size:11px;" onclick="sendToStudio('img')">🎨 画像生成へ送る</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- パネル3：AI動画生成 -->
       <div id="p-vid" class="card hidden">
-        <h3 style="margin-top:0;">🎬 AI動画生成スタジオ（消費: 2💎）</h3>
-        <textarea id="vid-pr" rows="2" placeholder="動画のプロンプトを入力..."></textarea>
-        <button class="bp" onclick="gen('video')">動画を生成する（-2💎）</button>
+        <h3 style="margin-top:0;">🎬 AI動画生成スタジオ</h3>
+        <select id="vid-model-sel"></select>
+        <textarea id="vid-pr" rows="3" placeholder="動画のプロンプトを入力..."></textarea>
+        <button class="bp" onclick="gen('video')">動画を生成する</button>
         <div id="vid-res" style="margin-top:14px;"></div>
       </div>
 
-      <!-- パネル3：AI画像生成 -->
+      <!-- パネル4：AI画像生成 -->
       <div id="p-img" class="card hidden">
-        <h3 style="margin-top:0;">🎨 AI画像生成スタジオ（消費: 1💎）</h3>
-        <textarea id="img-pr" rows="2" placeholder="画像のプロンプトを入力..."></textarea>
-        <button class="bp" onclick="gen('image')">画像を生成する（-1💎）</button>
+        <h3 style="margin-top:0;">🎨 AI画像生成スタジオ</h3>
+        <select id="img-model-sel"></select>
+        <textarea id="img-pr" rows="3" placeholder="画像のプロンプトを入力..."></textarea>
+        <button class="bp" onclick="gen('image')">画像を生成する</button>
         <div id="img-res" style="margin-top:14px;"></div>
       </div>
 
-      <!-- パネル4：お知らせ受信箱 ＆ ギフトコード入力 -->
+      <!-- パネル5：お知らせ受信箱 ＆ ギフトコード入力 -->
       <div id="p-mail" class="card hidden">
         <h3 style="margin-top:0;">🎁 ギフトコード引き換え</h3>
         <div class="flex">
@@ -119,7 +141,7 @@
         <div id="mail-list">読み込み中...</div>
       </div>
 
-      <!-- パネル5：プロフィール設定 -->
+      <!-- パネル6：プロフィール設定 -->
       <div id="p-prof" class="card hidden">
         <h3 style="margin-top:0;">ユーザー名の変更</h3>
         <div class="flex">
@@ -128,11 +150,27 @@
         </div>
       </div>
 
-      <!-- パネル6：開発者ツール（管理者専用） -->
+      <!-- パネル7：開発者ツール（AI追加機能つき！） -->
       <div id="p-admin" class="card hidden">
         <h3 style="margin-top:0; color:#f87171;">🛠️ 開発者ツール</h3>
 
-        <!-- 機能A：一斉クレジット配布 -->
+        <!-- 新機能：AIモデルの追加・管理 -->
+        <div style="background:#1e293b; padding:12px; border-radius:8px; margin-bottom:14px;">
+          <strong>🤖 新しいAIモデルを付け足す</strong>
+          <div class="flex" style="margin-top:8px; flex-wrap:wrap;">
+            <input id="adm-ai-name" type="text" placeholder="AI名（例：超リアル動画AI v2）" style="margin-bottom:0; flex:2; min-width:160px;" />
+            <select id="adm-ai-type" style="margin-bottom:0; flex:1; min-width:110px;">
+              <option value="video">🎬 動画AI</option>
+              <option value="image">🎨 画像AI</option>
+              <option value="chat">💬 チャットAI</option>
+            </select>
+            <input id="adm-ai-cost" type="number" value="5" placeholder="消費💎" style="margin-bottom:0; width:75px;" />
+            <button class="bp" onclick="addAiModel()">追加</button>
+          </div>
+          <div id="adm-ai-list" class="xs" style="margin-top:8px;"></div>
+        </div>
+
+        <!-- 一斉クレジット配布 -->
         <div style="background:#1e293b; padding:12px; border-radius:8px; margin-bottom:14px;">
           <strong>💎 全プレイヤーへ一斉クレジット配布</strong>
           <div class="flex" style="margin-top:8px;">
@@ -141,18 +179,18 @@
           </div>
         </div>
 
-        <!-- 機能B：引き換えコード作成 -->
+        <!-- 引き換えコード作成 -->
         <div style="background:#1e293b; padding:12px; border-radius:8px; margin-bottom:14px;">
           <strong>🎁 新しい引き換えコードを作成</strong>
           <div class="flex" style="margin-top:8px;">
-            <input id="adm-code-str" type="text" placeholder="コード名（例：OPEN2026）" style="margin-bottom:0;" />
+            <input id="adm-code-str" type="text" placeholder="コード名" style="margin-bottom:0;" />
             <input id="adm-code-val" type="number" value="20" placeholder="報酬💎" style="margin-bottom:0; width:90px;" />
             <button class="bp" onclick="createPromoCode()">作成</button>
           </div>
           <div id="adm-codes-list" class="xs" style="margin-top:8px;"></div>
         </div>
 
-        <!-- 機能C：プレイヤーへのお知らせ（メール）送信 -->
+        <!-- お知らせ送信 -->
         <div style="background:#1e293b; padding:12px; border-radius:8px; margin-bottom:14px;">
           <strong>📩 プレイヤーへお知らせ（メール）を送信</strong>
           <input id="adm-mail-title" type="text" placeholder="件名" style="margin-top:8px;" />
@@ -160,7 +198,7 @@
           <button class="bp" onclick="sendAnnouncement()">全員に送信する</button>
         </div>
 
-        <!-- 機能D：ユーザー管理（個別配布 ＆ BAN） -->
+        <!-- ユーザー管理 -->
         <div style="background:#1e293b; padding:12px; border-radius:8px;">
           <strong>👥 プレイヤー一覧（個別配布 ＆ BAN）</strong>
           <div id="adm-users" style="margin-top:8px;"></div>

@@ -1,302 +1,350 @@
 const ld = (s) => new Promise((r) => {
-    const e = document.createElement('script');
-    e.src = s;
-    e.onload = r;
-    document.head.appendChild(e);
-  });
-  
-  let sb = null, me = null, prof = null, mesh = null, ren = null, scene = null, cam = null;
-  const msg = (t) => (document.getElementById('msg').textContent = t);
-  const show = (id) => {
-    ['v-setup', 'v-auth', 'v-onboard', 'v-ban', 'v-theater', 'v-main'].forEach((v) =>
-      document.getElementById(v).classList.add('hidden')
-    );
-    document.getElementById(id).classList.remove('hidden');
-  };
+  const e = document.createElement('script');
+  e.src = s;
+  e.onload = r;
+  document.head.appendChild(e);
+});
 
-  const u = 'https://fukfqqdsvltlgbavqaxe.supabase.co';
-  const k = 'sb_publishable_B985DE12t0v-5FGp8a6S5A_NKTIGPG3';
+let sb = null, me = null, prof = null, aiModels = [], chatContext = [];
+let mesh = null, ren = null, scene = null, cam = null;
 
-  
-  async function init() {
-    await ld('https://' + 'cdn.jsdelivr.net' + '/npm/@supabase/supabase-js@2');
-    await ld('https://' + 'cdn.jsdelivr.net' + '/npm/three@0.128.0/build/three.min.js');
-    init3D();
-  
-    const q = new URLSearchParams(location.search);
-    if (q.get('m')) {
-      show('v-theater');
-      document.getElementById('t-box').innerHTML =
-        q.get('t') === 'video'
-          ? `<video src="${q.get('m')}" controls autoplay loop></video>`
-          : `<img src="${q.get('m')}">`;
-      return;
-    }
-  
-    const u = localStorage.getItem('sb_u'), k = localStorage.getItem('sb_k');
-    if (!u || !k) return show('v-setup');
-    sb = window.supabase.createClient(u, k);
-  
-    sb.auth.onAuthStateChange(async (_, s) => {
-      if (!s) return show('v-auth');
-      me = s.user;
-      await loadProf();
-    });
+const msg = (t) => (document.getElementById('msg').textContent = t);
+const show = (id) => {
+  ['v-setup', 'v-auth', 'v-onboard', 'v-ban', 'v-theater', 'v-main'].forEach((v) =>
+    document.getElementById(v).classList.add('hidden')
+  );
+  document.getElementById(id).classList.remove('hidden');
+};
+
+async function init() {
+  await ld('https://' + 'cdn.jsdelivr.net' + '/npm/@supabase/supabase-js@2');
+  await ld('https://' + 'cdn.jsdelivr.net' + '/npm/three@0.128.0/build/three.min.js');
+  init3D();
+
+  const q = new URLSearchParams(location.search);
+  if (q.get('m')) {
+    show('v-theater');
+    document.getElementById('t-box').innerHTML =
+      q.get('t') === 'video'
+        ? `<video src="${q.get('m')}" controls autoplay loop></video>`
+        : `<img src="${q.get('m')}">`;
+    return;
   }
-  
-  async function loadProf() {
-    const { data } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle();
-    if (!data || !data.username) return show('v-onboard');
-    if (data.is_banned) return show('v-ban');
-  
-    prof = data;
-    document.getElementById('d-name').textContent = '@' + data.username;
-    document.getElementById('d-cred').textContent = '💎 ' + data.credits;
-    document.getElementById('e-uname').value = data.username;
-    if (data.is_admin) document.getElementById('b-admin').classList.remove('hidden');
-  
-    show('v-main');
-    loadFeed();
-    loadAnnouncements();
-  }
-  
-  async function setOnboard() {
-    const username = document.getElementById('f-uname').value.trim();
-    if (!username) return msg('ユーザー名を入力してください');
-    const { error } = await sb.from('profiles').upsert({
-      id: me.id,
-      username,
-      email: me.email,
-      credits: 10,
-    });
-    if (error) return msg('エラー: ' + error.message);
-    msg('');
-    loadProf();
-  }
-  
-  async function updName() {
-    const username = document.getElementById('e-uname').value.trim();
-    if (!username) return msg('名前を入力してください');
-    const { error } = await sb.from('profiles').update({ username }).eq('id', me.id);
-    msg(error ? 'エラー: ' + error.message : '変更しました！');
-    if (!error) loadProf();
-  }
-  
-  async function addPost(url = null, type = 'text', txt = null) {
-    const content = txt !== null ? txt : document.getElementById('post-txt').value.trim();
-    const f = document.getElementById('post-file').files[0];
-    let media_url = url, media_type = type;
-  
-    if (!url && f) {
-      msg('アップロード中...');
-      const path = `${me.id}/${Date.now()}_${f.name}`;
-      const { error: e1 } = await sb.storage.from('media').upload(path, f);
-      if (e1) return msg('アップロード失敗: ' + e1.message);
-      media_url = sb.storage.from('media').getPublicUrl(path).data.publicUrl;
-      media_type = f.type.startsWith('video') ? 'video' : 'image';
-    }
-    if (!content && !media_url) return msg('文章またはファイルを選択してください');
-  
-    const { error } = await sb.from('posts').insert({ user_id: me.id, content, media_url, media_type });
-    if (error) return msg('投稿エラー: ' + error.message);
-  
-    document.getElementById('post-txt').value = '';
-    document.getElementById('post-file').value = '';
-    msg('投稿しました！');
-    loadFeed();
-    tab('sns');
-  }
-  
-  async function loadFeed() {
-    const { data } = await sb.from('posts').select('*,profiles(username)').order('created_at', { ascending: false }).limit(25);
-    document.getElementById('feed').innerHTML =
-      (data || []).map((p) => {
-        const btn = p.media_url
-          ? `<button class="bs" style="font-size:11px;padding:4px 8px;margin-top:4px" onclick="openTab('${p.media_url}','${p.media_type}')">↗ 新しいタブで開く</button>`
-          : '';
-        const del = (p.user_id === me.id || prof?.is_admin)
-          ? `<span class="xs" style="cursor:pointer;color:#f87171;margin-left:8px" onclick="delPost('${p.id}')">[削除]</span>`
-          : '';
-        const m = p.media_url
-          ? p.media_type === 'video'
-            ? `<video src="${p.media_url}" controls></video>${btn}`
-            : `<img src="${p.media_url}">${btn}`
-          : '';
-        return `<div class="post"><div class="btw"><div><strong>@${p.profiles?.username || '名無し'}</strong>${del}</div><span class="xs">${new Date(p.created_at).toLocaleString()}</span></div><p style="margin:6px 0;white-space:pre-wrap">${p.content || ''}</p>${m}</div>`;
-      }).join('') || '投稿はまだありません';
-  }
-  
-  async function delPost(id) {
-    await sb.from('posts').delete().eq('id', id);
-    loadFeed();
-  }
-  
-  function openTab(u, t) {
-    window.open(`${location.origin}${location.pathname}?m=${encodeURIComponent(u)}&t=${t}`, '_blank');
-  }
-  
-  async function redeemCode() {
-    const code = document.getElementById('code-in').value.trim();
-    if (!code) return msg('コードを入力してください');
-    const { data: promo } = await sb.from('promo_codes').select('*').eq('code', code).maybeSingle();
-    if (!promo) return msg('無効なコードです');
-    if (promo.used_count >= promo.max_uses) return msg('このコードは上限に達しました');
-  
-    const { error: redErr } = await sb.from('code_redemptions').insert({ user_id: me.id, code });
-    if (redErr) return msg('このコードは既に使用済みです！');
-  
-    await sb.from('profiles').update({ credits: prof.credits + promo.reward }).eq('id', me.id);
-    await sb.from('promo_codes').update({ used_count: promo.used_count + 1 }).eq('code', code);
-    document.getElementById('code-in').value = '';
-    msg(`🎉 コード適用成功！ +${promo.reward}💎 獲得しました！`);
-    loadProf();
-  }
-  
-  async function loadAnnouncements() {
-    const { data } = await sb.from('announcements').select('*').order('created_at', { ascending: false }).limit(10);
-    document.getElementById('mail-list').innerHTML =
-      (data || []).map((a) => `<div style="background:#1e293b;padding:12px;border-radius:8px;margin-bottom:8px"><div class="btw"><strong>${a.title}</strong><span class="xs">${new Date(a.created_at).toLocaleDateString()}</span></div><p class="xs" style="color:#e2e8f0;margin:6px 0 0;white-space:pre-wrap">${a.body}</p></div>`).join('') || 'お知らせはありません';
-  }
-  async function gen(type) {
-    const cost = type === 'video' ? 2 : 1;
-    if (prof.credits < cost) return msg('クレジット不足です！');
-    const pr = document.getElementById(type === 'video' ? 'vid-pr' : 'img-pr').value.trim();
-    if (!pr) return msg('プロンプトを入力してください');
-  
-    const { error } = await sb.from('profiles').update({ credits: prof.credits - cost }).eq('id', me.id);
-    if (error) return msg('エラー: ' + error.message);
+
+  const u = localStorage.getItem('sb_u'), k = localStorage.getItem('sb_k');
+  if (!u || !k) return show('v-setup');
+  sb = window.supabase.createClient(u, k);
+
+  sb.auth.onAuthStateChange(async (_, s) => {
+    if (!s) return show('v-auth');
+    me = s.user;
     await loadProf();
-  
-    // 3Dプレビュー出力（※次のステップで本物のAI APIに差し替え可能）
-    mesh.material.color.setHex(Math.random() * 0xffffff);
-    ren.render(scene, cam);
-    const dataUrl = document.getElementById('bg').toDataURL('image/png');
-    const box = document.getElementById(type === 'video' ? 'vid-res' : 'img-res');
-    box.innerHTML = `<p class="xs">✨ 生成完了！</p><img src="${dataUrl}"><div class="flex" style="margin-top:8px"><button class="bs" onclick="openTab('${dataUrl}','image')">↗ 新しいタブで開く</button><button class="bp" onclick="addPost('${dataUrl}','image','プロンプト: ${pr}')">🌐 SNSに投稿</button></div>`;
-    msg('生成完了！');
+  });
+}
+
+async function loadProf() {
+  const { data } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle();
+  if (!data || !data.username) return show('v-onboard');
+  if (data.is_banned) return show('v-ban');
+
+  prof = data;
+  document.getElementById('d-name').textContent = '@' + data.username;
+  document.getElementById('d-cred').textContent = '💎 ' + data.credits;
+  document.getElementById('e-uname').value = data.username;
+  if (data.is_admin) document.getElementById('b-admin').classList.remove('hidden');
+
+  show('v-main');
+  await loadAiModels();
+  loadFeed();
+  loadAnnouncements();
+}
+
+async function loadAiModels() {
+  const { data } = await sb.from('ai_models').select('*').order('created_at', { ascending: true });
+  aiModels = data || [];
+  const fill = (id, type) => {
+    const list = aiModels.filter((m) => m.type === type);
+    document.getElementById(id).innerHTML = list
+      .map((m) => `<option value="${m.id}">${m.name} (${m.cost === 0 ? '無料' : '-' + m.cost + '💎'})</option>`)
+      .join('');
+  };
+  fill('vid-model-sel', 'video');
+  fill('img-model-sel', 'image');
+  fill('chat-model-sel', 'chat');
+}
+
+// ==========================================
+// 付け足しAIチャット（0💎・無料使い放題）
+// ==========================================
+function sendChat() {
+  const input = document.getElementById('chat-in');
+  const text = input.value.trim();
+  if (!text) return msg('メッセージを入力してください');
+
+  chatContext.push(text);
+  const combinedPrompt = chatContext.join('、さらに ');
+  const box = document.getElementById('chat-box');
+
+  box.innerHTML += `<div class="chat-msg chat-user">${text}</div>`;
+  box.innerHTML += `<div class="chat-msg chat-ai">✨ 要素を付け足しました！現在の統合プロンプト：<br><strong style="color:#a5b4fc;">「${combinedPrompt}」</strong><br><span class="xs">（さらに付け足すか、下のボタンで動画・画像生成へ送れます）</span></div>`;
+  box.scrollTop = box.scrollHeight;
+  input.value = '';
+  msg('');
+}
+
+function clearChat() {
+  chatContext = [];
+  document.getElementById('chat-box').innerHTML =
+    '<div class="chat-msg chat-ai">履歴をリセットしました！新しいアイデアを教えてください（ダイヤは減りません）。</div>';
+}
+
+function sendToStudio(target) {
+  if (chatContext.length === 0) return msg('先にチャットでプロンプトを作成してください');
+  const combined = chatContext.join(', ');
+  document.getElementById(target === 'vid' ? 'vid-pr' : 'img-pr').value = combined;
+  tab(target);
+  msg('チャットで作成したプロンプトを転送しました！');
+}
+async function setOnboard() {
+  const username = document.getElementById('f-uname').value.trim();
+  if (!username) return msg('ユーザー名を入力してください');
+  const { error } = await sb.from('profiles').upsert({
+    id: me.id,
+    username,
+    email: me.email,
+    credits: 10,
+  });
+  if (error) return msg('エラー: ' + error.message);
+  msg('');
+  loadProf();
+}
+
+async function updName() {
+  const username = document.getElementById('e-uname').value.trim();
+  if (!username) return msg('名前を入力してください');
+  const { error } = await sb.from('profiles').update({ username }).eq('id', me.id);
+  msg(error ? 'エラー: ' + error.message : '変更しました！');
+  if (!error) loadProf();
+}
+
+async function addPost(url = null, type = 'text', txt = null) {
+  const content = txt !== null ? txt : document.getElementById('post-txt').value.trim();
+  const f = document.getElementById('post-file').files[0];
+  let media_url = url, media_type = type;
+
+  if (!url && f) {
+    msg('アップロード中...');
+    const path = `${me.id}/${Date.now()}_${f.name}`;
+    const { error: e1 } = await sb.storage.from('media').upload(path, f);
+    if (e1) return msg('アップロード失敗: ' + e1.message);
+    media_url = sb.storage.from('media').getPublicUrl(path).data.publicUrl;
+    media_type = f.type.startsWith('video') ? 'video' : 'image';
   }
-  
-  // ==========================================
-  // 開発者ツール（管理者専用機能 4種）
-  // ==========================================
-  async function loadAdm() {
-    const { data: users } = await sb.from('profiles').select('*').order('updated_at', { ascending: false });
-    document.getElementById('adm-users').innerHTML = (users || []).map((u) => `
-      <div class="btw" style="padding:8px 0;border-bottom:1px solid #334155">
-        <div>
-          <strong>@${u.username || '未設定'}</strong>
-          <span class="badge">💎 ${u.credits}</span>
-          ${u.is_banned ? '<span class="badge" style="background:#7f1d1d;color:#fca5a5">BAN中</span>' : ''}
-        </div>
-        <div class="flex">
-          <button class="bp" style="padding:4px 8px;font-size:11px" onclick="give('${u.id}',${u.credits + 10})">+10💎</button>
-          <button class="${u.is_banned ? 'bg-green' : 'ba'}" style="padding:4px 8px;font-size:11px" onclick="toggleBan('${u.id}',${!u.is_banned})">${u.is_banned ? 'BAN解除' : 'BANする'}</button>
-        </div>
-      </div>`).join('');
-  
-    const { data: codes } = await sb.from('promo_codes').select('*').order('created_at', { ascending: false });
-    document.getElementById('adm-codes-list').innerHTML =
-      '発行済みコード: ' + ((codes || []).map((c) => `${c.code}(+${c.reward}💎 / 使用:${c.used_count})`).join(', ') || 'なし');
+  if (!content && !media_url) return msg('文章またはファイルを選択してください');
+
+  const { error } = await sb.from('posts').insert({ user_id: me.id, content, media_url, media_type });
+  if (error) return msg('投稿エラー: ' + error.message);
+
+  document.getElementById('post-txt').value = '';
+  document.getElementById('post-file').value = '';
+  msg('投稿しました！');
+  loadFeed();
+  tab('sns');
+}
+
+async function loadFeed() {
+  const { data } = await sb.from('posts').select('*,profiles(username)').order('created_at', { ascending: false }).limit(25);
+  document.getElementById('feed').innerHTML =
+    (data || []).map((p) => {
+      const btn = p.media_url
+        ? `<button class="bs" style="font-size:11px;padding:4px 8px;margin-top:4px" onclick="openTab('${p.media_url}','${p.media_type}')">↗ 新しいタブで開く</button>`
+        : '';
+      const del = (p.user_id === me.id || prof?.is_admin)
+        ? `<span class="xs" style="cursor:pointer;color:#f87171;margin-left:8px" onclick="delPost('${p.id}')">[削除]</span>`
+        : '';
+      const m = p.media_url
+        ? p.media_type === 'video'
+          ? `<video src="${p.media_url}" controls></video>${btn}`
+          : `<img src="${p.media_url}">${btn}`
+        : '';
+      return `<div class="post"><div class="btw"><div><strong>@${p.profiles?.username || '名無し'}</strong>${del}</div><span class="xs">${new Date(p.created_at).toLocaleString()}</span></div><p style="margin:6px 0;white-space:pre-wrap">${p.content || ''}</p>${m}</div>`;
+    }).join('') || '投稿はまだありません';
+}
+
+async function delPost(id) {
+  await sb.from('posts').delete().eq('id', id);
+  loadFeed();
+}
+
+function openTab(u, t) {
+  window.open(`${location.origin}${location.pathname}?m=${encodeURIComponent(u)}&t=${t}`, '_blank');
+}
+
+async function redeemCode() {
+  const code = document.getElementById('code-in').value.trim();
+  if (!code) return msg('コードを入力してください');
+  const { data: promo } = await sb.from('promo_codes').select('*').eq('code', code).maybeSingle();
+  if (!promo) return msg('無効なコードです');
+  if (promo.used_count >= promo.max_uses) return msg('このコードは上限に達しました');
+
+  const { error: redErr } = await sb.from('code_redemptions').insert({ user_id: me.id, code });
+  if (redErr) return msg('このコードは既に使用済みです！');
+
+  await sb.from('profiles').update({ credits: prof.credits + promo.reward }).eq('id', me.id);
+  await sb.from('promo_codes').update({ used_count: promo.used_count + 1 }).eq('code', code);
+  document.getElementById('code-in').value = '';
+  msg(`🎉 コード適用成功！ +${promo.reward}💎 獲得しました！`);
+  loadProf();
+}
+
+async function loadAnnouncements() {
+  const { data } = await sb.from('announcements').select('*').order('created_at', { ascending: false }).limit(10);
+  document.getElementById('mail-list').innerHTML =
+    (data || []).map((a) => `<div style="background:#1e293b;padding:12px;border-radius:8px;margin-bottom:8px"><div class="btw"><strong>${a.title}</strong><span class="xs">${new Date(a.created_at).toLocaleDateString()}</span></div><p class="xs" style="color:#e2e8f0;margin:6px 0 0;white-space:pre-wrap">${a.body}</p></div>`).join('') || 'お知らせはありません';
+}
+
+async function gen(type) {
+  const selId = type === 'video' ? 'vid-model-sel' : 'img-model-sel';
+  const modelId = document.getElementById(selId).value;
+  const model = aiModels.find((m) => m.id === modelId) || { name: '標準AI', cost: type === 'video' ? 5 : 2 };
+
+  if (prof.credits < model.cost) return msg(`クレジット不足です！（必要: ${model.cost}💎）`);
+  const pr = document.getElementById(type === 'video' ? 'vid-pr' : 'img-pr').value.trim();
+  if (!pr) return msg('プロンプトを入力してください');
+
+  const { error } = await sb.from('profiles').update({ credits: prof.credits - model.cost }).eq('id', me.id);
+  if (error) return msg('エラー: ' + error.message);
+  await loadProf();
+
+  mesh.material.color.setHex(Math.random() * 0xffffff);
+  ren.render(scene, cam);
+  const dataUrl = document.getElementById('bg').toDataURL('image/png');
+  const box = document.getElementById(type === 'video' ? 'vid-res' : 'img-res');
+  box.innerHTML = `<p class="xs">✨ [${model.name}] で生成完了！（-${model.cost}💎）</p><img src="${dataUrl}"><div class="flex" style="margin-top:8px"><button class="bs" onclick="openTab('${dataUrl}','image')">↗ 新しいタブで開く</button><button class="bp" onclick="addPost('${dataUrl}','image','[${model.name}] ${pr}')">🌐 SNSに投稿</button></div>`;
+  msg('生成完了！');
+}
+
+// 開発者ツール
+async function loadAdm() {
+  const { data: users } = await sb.from('profiles').select('*').order('updated_at', { ascending: false });
+  document.getElementById('adm-users').innerHTML = (users || []).map((u) => `
+    <div class="btw" style="padding:8px 0;border-bottom:1px solid #334155">
+      <div><strong>@${u.username || '未設定'}</strong> <span class="badge">💎 ${u.credits}</span> ${u.is_banned ? '<span class="badge" style="background:#7f1d1d;color:#fca5a5">BAN中</span>' : ''}</div>
+      <div class="flex">
+        <button class="bp" style="padding:4px 8px;font-size:11px" onclick="give('${u.id}',${u.credits + 10})">+10💎</button>
+        <button class="${u.is_banned ? 'bg-green' : 'ba'}" style="padding:4px 8px;font-size:11px" onclick="toggleBan('${u.id}',${!u.is_banned})">${u.is_banned ? 'BAN解除' : 'BANする'}</button>
+      </div>
+    </div>`).join('');
+
+  const { data: codes } = await sb.from('promo_codes').select('*').order('created_at', { ascending: false });
+  document.getElementById('adm-codes-list').innerHTML =
+    '発行済み: ' + ((codes || []).map((c) => `${c.code}(+${c.reward}💎 / 使用:${c.used_count})`).join(', ') || 'なし');
+
+  document.getElementById('adm-ai-list').innerHTML =
+    '登録済みAI: ' + (aiModels.map((m) => `${m.name}[${m.type}/${m.cost}💎]`).join(', ') || 'なし');
+}
+
+async function addAiModel() {
+  const name = document.getElementById('adm-ai-name').value.trim();
+  const type = document.getElementById('adm-ai-type').value;
+  const cost = parseInt(document.getElementById('adm-ai-cost').value, 10) || 0;
+  if (!name) return msg('AI名を入力してください');
+  const { error } = await sb.from('ai_models').insert({ name, type, cost });
+  if (error) return msg('追加エラー: ' + error.message);
+  document.getElementById('adm-ai-name').value = '';
+  msg(`🤖 新しいAI「${name}」を追加しました！`);
+  await loadAiModels();
+  loadAdm();
+}
+
+async function give(id, c) {
+  await sb.from('profiles').update({ credits: c }).eq('id', id);
+  msg('クレジットを更新しました！');
+  loadAdm();
+  if (id === me.id) loadProf();
+}
+
+async function giveAllCredits() {
+  const add = parseInt(document.getElementById('adm-all-cred').value, 10);
+  if (!add) return msg('数値を入力してください');
+  const { data: users } = await sb.from('profiles').select('id, credits');
+  for (const u of users || []) {
+    await sb.from('profiles').update({ credits: (u.credits || 0) + add }).eq('id', u.id);
   }
-  
-  async function give(id, c) {
-    const { error } = await sb.from('profiles').update({ credits: c }).eq('id', id);
-    msg(error ? error.message : 'クレジットを更新しました！');
-    loadAdm();
-    if (id === me.id) loadProf();
-  }
-  
-  async function giveAllCredits() {
-    const add = parseInt(document.getElementById('adm-all-cred').value, 10);
-    if (!add) return msg('数値を入力してください');
-    const { data: users } = await sb.from('profiles').select('id, credits');
-    for (const u of users || []) {
-      await sb.from('profiles').update({ credits: (u.credits || 0) + add }).eq('id', u.id);
-    }
-    msg(`🎉 全員に +${add}💎 を一斉配布しました！`);
-    loadAdm();
-    loadProf();
-  }
-  
-  async function createPromoCode() {
-    const code = document.getElementById('adm-code-str').value.trim();
-    const reward = parseInt(document.getElementById('adm-code-val').value, 10) || 10;
-    if (!code) return msg('コード名を入力してください');
-    const { error } = await sb.from('promo_codes').insert({ code, reward });
-    if (error) return msg('作成エラー: ' + error.message);
-    document.getElementById('adm-code-str').value = '';
-    msg(`🎁 コード「${code}」を作成しました！`);
-    loadAdm();
-  }
-  
-  async function sendAnnouncement() {
-    const title = document.getElementById('adm-mail-title').value.trim();
-    const body = document.getElementById('adm-mail-body').value.trim();
-    if (!title || !body) return msg('件名と本文を入力してください');
-    const { error } = await sb.from('announcements').insert({ title, body });
-    if (error) return msg('送信エラー: ' + error.message);
-    document.getElementById('adm-mail-title').value = '';
-    document.getElementById('adm-mail-body').value = '';
-    msg('📩 全プレイヤーのお知らせボックスに送信しました！');
-    loadAnnouncements();
-  }
-  
-  async function toggleBan(id, banState) {
-    const { error } = await sb.from('profiles').update({ is_banned: banState }).eq('id', id);
-    msg(error ? error.message : banState ? '⛔ BANしました' : '✅ BANを解除しました');
-    loadAdm();
-  }
-  
-  // ==========================================
-  // タブ切り替え・認証・3D背景
-  // ==========================================
-  function tab(n) {
-    ['sns', 'vid', 'img', 'mail', 'prof', 'admin'].forEach((t) => {
-      document.getElementById('p-' + t).classList.add('hidden');
-      const b = document.getElementById('t-' + t);
-      if (b) b.classList.remove('on');
-    });
-    document.getElementById('p-' + n).classList.remove('hidden');
-    const a = document.getElementById('t-' + n);
-    if (a) a.classList.add('on');
-    if (n === 'admin') loadAdm();
-  }
-  
-  function saveSetup() {
-    const u = document.getElementById('s-url').value.trim().replace(/\/rest\/v1\/?$/, '');
-    const k = document.getElementById('s-key').value.trim();
-    if (!u || !k) return msg('入力してください');
-    localStorage.setItem('sb_u', u);
-    localStorage.setItem('sb_k', k);
-    init();
-  }
-  function resetSetup() { localStorage.clear(); init(); }
-  async function oauth(p) { await sb.auth.signInWithOAuth({ provider: p, options: { redirectTo: location.origin } }); }
-  async function eSign() {
-    const { error } = await sb.auth.signUp({ email: document.getElementById('email').value, password: document.getElementById('pass').value });
-    msg(error ? error.message : '確認メールを送信しました！');
-  }
-  async function eLogin() {
-    const { error } = await sb.auth.signInWithPassword({ email: document.getElementById('email').value, password: document.getElementById('pass').value });
-    if (error) msg(error.message);
-  }
-  async function logout() { await sb.auth.signOut(); }
-  
-  function init3D() {
-    scene = new THREE.Scene();
-    cam = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 1000);
-    ren = new THREE.WebGLRenderer({ canvas: document.getElementById('bg'), alpha: true, preserveDrawingBuffer: true });
-    ren.setSize(innerWidth, innerHeight);
-    mesh = new THREE.Mesh(new THREE.TorusKnotGeometry(10, 3, 100, 16), new THREE.MeshBasicMaterial({ color: 0x4f46e5, wireframe: true }));
-    scene.add(mesh);
-    cam.position.z = 30;
-    (function loop() {
-      requestAnimationFrame(loop);
-      mesh.rotation.x += 0.003;
-      mesh.rotation.y += 0.005;
-      ren.render(scene, cam);
-    })();
-  }
-  
+  msg(`🎉 全員に +${add}💎 を一斉配布しました！`);
+  loadAdm();
+  loadProf();
+}
+
+async function createPromoCode() {
+  const code = document.getElementById('adm-code-str').value.trim();
+  const reward = parseInt(document.getElementById('adm-code-val').value, 10) || 10;
+  if (!code) return msg('コード名を入力してください');
+  const { error } = await sb.from('promo_codes').insert({ code, reward });
+  if (error) return msg('作成エラー: ' + error.message);
+  document.getElementById('adm-code-str').value = '';
+  msg(`🎁 コード「${code}」を作成しました！`);
+  loadAdm();
+}
+
+async function sendAnnouncement() {
+  const title = document.getElementById('adm-mail-title').value.trim();
+  const body = document.getElementById('adm-mail-body').value.trim();
+  if (!title || !body) return msg('件名と本文を入力してください');
+  const { error } = await sb.from('announcements').insert({ title, body });
+  if (error) return msg('送信エラー: ' + error.message);
+  document.getElementById('adm-mail-title').value = '';
+  document.getElementById('adm-mail-body').value = '';
+  msg('📩 全プレイヤーのお知らせボックスに送信しました！');
+  loadAnnouncements();
+}
+
+async function toggleBan(id, banState) {
+  await sb.from('profiles').update({ is_banned: banState }).eq('id', id);
+  msg(banState ? '⛔ BANしました' : '✅ BANを解除しました');
+  loadAdm();
+}
+
+function tab(n) {
+  ['sns', 'chat', 'vid', 'img', 'mail', 'prof', 'admin'].forEach((t) => {
+    document.getElementById('p-' + t).classList.add('hidden');
+    const b = document.getElementById('t-' + t);
+    if (b) b.classList.remove('on');
+  });
+  document.getElementById('p-' + n).classList.remove('hidden');
+  const a = document.getElementById('t-' + n);
+  if (a) a.classList.add('on');
+  if (n === 'admin') loadAdm();
+}
+
+function saveSetup() {
+  const u = document.getElementById('s-url').value.trim().replace(/\/rest\/v1\/?$/, '');
+  const k = document.getElementById('s-key').value.trim();
+  if (!u || !k) return msg('入力してください');
+  localStorage.setItem('sb_u', u);
+  localStorage.setItem('sb_k', k);
   init();
-    
+}
+function resetSetup() { localStorage.clear(); init(); }
+async function oauth(p) { await sb.auth.signInWithOAuth({ provider: p, options: { redirectTo: location.origin } }); }
+async function eSign() {
+  const { error } = await sb.auth.signUp({ email: document.getElementById('email').value, password: document.getElementById('pass').value });
+  msg(error ? error.message : '確認メールを送信しました！');
+}
+async function eLogin() {
+  const { error } = await sb.auth.signInWithPassword({ email: document.getElementById('email').value, password: document.getElementById('pass').value });
+  if (error) msg(error.message);
+}
+async function logout() { await sb.auth.signOut(); }
+
+function init3D() {
+  scene = new THREE.Scene();
+  cam = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 1000);
+  ren = new THREE.WebGLRenderer({ canvas: document.getElementById('bg'), alpha: true, preserveDrawingBuffer: true });
+  ren.setSize(innerWidth, innerHeight);
+  mesh = new THREE.Mesh(new THREE.TorusKnotGeometry(10, 3, 100, 16), new THREE.MeshBasicMaterial({ color: 0x4f46e5, wireframe: true }));
+  scene.add(mesh);
+  cam.position.z = 30;
+  (function loop() { requestAnimationFrame(loop); mesh.rotation.x += 0.003; mesh.rotation.y += 0.005; ren.render(scene, cam); })();
+}
+init();
