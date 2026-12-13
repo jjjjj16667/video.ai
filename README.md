@@ -17,3 +17,8 @@
 * **Backend / AI**: Cloudflare Workers / Cloudflare Workers AI
 * **Database / Auth / Storage**: Supabase
 * **Automation**: Google Apps Script (GAS)
+
+## ✉️ お知らせ
+・何かあったら設定からフィードバックを送ってください。
+・たまにできないことがあります。明日の朝9時まで待ってみると使えることがあります。
+・毎週月曜日の朝9時に10ダイヤ復活します。
