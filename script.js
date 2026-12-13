@@ -237,14 +237,13 @@ async function gen(type) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type: 'image', prompt: pr })
       });
-      if (!res.ok) throw new Error('画像生成サーバーエラー (' + res.status + ')');
-      const blob = await res.blob();
-      const imgUrl = URL.createObjectURL(blob);
+      const data = await res.json();
+      if (!res.ok || !data.imageUrl) throw new Error(data.error || '画像生成に失敗しました');
 
       await sb.from('profiles').update({ credits: prof.credits - model.cost }).eq('id', me.id);
       await loadProf();
 
-      box.innerHTML = `<p class="xs">✨ [${model.name}] でAI画像生成完了！（-${model.cost}💎）</p><img src="${imgUrl}"><div class="flex" style="margin-top:8px"><button class="bs" onclick="openTab('${imgUrl}','image')">↗ 新しいタブで開く</button><a href="${imgUrl}" download="ai-art.png" class="bp" style="text-decoration:none;padding:8px 14px;border-radius:8px;font-size:13px;">⬇ 保存</a></div>`;
+      box.innerHTML = `<p class="xs">✨ [${model.name}] で超高画質AI画像生成完了！（-${model.cost}💎）</p><img src="${data.imageUrl}"><div class="flex" style="margin-top:8px"><button class="bs" onclick="openTab('${data.imageUrl}','image')">↗ 新しいタブで開く</button><button class="bp" onclick="addPost('${data.imageUrl}','image','[${model.name}] ${pr}')">🌐 SNSに投稿</button></div>`;
       msg('AI画像生成が完了しました！');
     } else {
       const res = await fetch(workerUrl, {
