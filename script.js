@@ -224,16 +224,35 @@ async function gen(type) {
   const pr = document.getElementById(type === 'video' ? 'vid-pr' : 'img-pr').value.trim();
   if (!pr) return msg('プロンプトを入力してください');
 
+  msg('⏳ AIが生成中です（10〜20秒ほどかかります）...');
   const { error } = await sb.from('profiles').update({ credits: prof.credits - model.cost }).eq('id', me.id);
   if (error) return msg('エラー: ' + error.message);
   await loadProf();
 
-  mesh.material.color.setHex(Math.random() * 0xffffff);
-  ren.render(scene, cam);
-  const dataUrl = document.getElementById('bg').toDataURL('image/png');
   const box = document.getElementById(type === 'video' ? 'vid-res' : 'img-res');
-  box.innerHTML = `<p class="xs">✨ [${model.name}] で生成完了！（-${model.cost}💎）</p><img src="${dataUrl}"><div class="flex" style="margin-top:8px"><button class="bs" onclick="openTab('${dataUrl}','image')">↗ 新しいタブで開く</button><button class="bp" onclick="addPost('${dataUrl}','image','[${model.name}] ${pr}')">🌐 SNSに投稿</button></div>`;
-  msg('生成完了！');
+
+  if (type === 'image') {
+    try {
+      const res = await fetch('https://workers.dev', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'image', prompt: pr })
+      });
+      if (!res.ok) throw new Error('画像生成に失敗しました');
+      const blob = await res.blob();
+      const imgUrl = URL.createObjectURL(blob);
+      box.innerHTML = `<p class="xs">✨ [${model.name}] でAI画像生成完了！（-${model.cost}💎）</p><img src="${imgUrl}"><div class="flex" style="margin-top:8px"><button class="bs" onclick="openTab('${imgUrl}','image')">↗ 新しいタブで開く</button><a href="${imgUrl}" download="ai-art.png" class="bp" style="text-decoration:none;padding:8px 14px;border-radius:8px;font-size:13px;">⬇ 保存</a></div>`;
+      msg('AI画像生成が完了しました！');
+    } catch (e) {
+      msg('エラー: ' + e.message);
+    }
+  } else {
+    mesh.material.color.setHex(Math.random() * 0xffffff);
+    ren.render(scene, cam);
+    const dataUrl = document.getElementById('bg').toDataURL('image/png');
+    box.innerHTML = `<p class="xs">✨ [${model.name}] で生成完了！（-${model.cost}💎）</p><img src="${dataUrl}"><div class="flex" style="margin-top:8px"><button class="bs" onclick="openTab('${dataUrl}','image')">↗ 新しいタブで開く</button><button class="bp" onclick="addPost('${dataUrl}','image','[${model.name}] ${pr}')">🌐 SNSに投稿</button></div>`;
+    msg('生成完了！');
+  }
 }
 
 // 開発者ツール
