@@ -111,22 +111,48 @@
         </div>
       </div>
 
-      <!-- パネル3：AI動画生成 -->
+      <!-- パネル3：AI動画生成（付け足しAIチャット合体版） -->
       <div id="p-vid" class="card hidden">
         <h3 style="margin-top:0;">🎬 AI動画生成スタジオ</h3>
         <select id="vid-model-sel"></select>
-        <textarea id="vid-pr" rows="3" placeholder="動画のプロンプトを入力..."></textarea>
+        <textarea id="vid-pr" rows="3" placeholder="動画のプロンプトを入力（下のAIチャットで自動作成・付け足しもできます）"></textarea>
         <button class="bp" onclick="gen('video')">動画を生成する</button>
         <div id="vid-res" style="margin-top:14px;"></div>
+
+        <hr style="border-color:#334155; margin:18px 0;" />
+        <div class="btw" style="margin-bottom:6px;">
+          <strong style="font-size:13px; color:#a5b4fc;">💬 AIに演出を相談・付け足す（無料・0💎）</strong>
+          <button class="bs" style="font-size:11px; padding:3px 8px;" onclick="clearInlineChat('vid')">リセット</button>
+        </div>
+        <div id="vid-chat-box" class="chat-box" style="max-height:160px;">
+          <div class="chat-msg chat-ai">作りたい動画のアイデアを教えてください。「〇〇も付け足して！」と言うと上のプロンプト欄に自動反映します。</div>
+        </div>
+        <div class="flex">
+          <input id="vid-chat-in" type="text" placeholder="例：森を走る狼 / それに吹雪と壮大なBGMを付け足して！" style="margin-bottom:0;" />
+          <button class="bg-green" onclick="sendInlineChat('vid')">付け足す</button>
+        </div>
       </div>
 
-      <!-- パネル4：AI画像生成 -->
+      <!-- パネル4：AI画像生成（付け足しAIチャット合体版） -->
       <div id="p-img" class="card hidden">
         <h3 style="margin-top:0;">🎨 AI画像生成スタジオ</h3>
         <select id="img-model-sel"></select>
-        <textarea id="img-pr" rows="3" placeholder="画像のプロンプトを入力..."></textarea>
+        <textarea id="img-pr" rows="3" placeholder="画像のプロンプトを入力（下のAIチャットで自動作成・付け足しもできます）"></textarea>
         <button class="bp" onclick="gen('image')">画像を生成する</button>
         <div id="img-res" style="margin-top:14px;"></div>
+
+        <hr style="border-color:#334155; margin:18px 0;" />
+        <div class="btw" style="margin-bottom:6px;">
+          <strong style="font-size:13px; color:#a5b4fc;">💬 AIにイラスト要素を相談・付け足す（無料・0💎）</strong>
+          <button class="bs" style="font-size:11px; padding:3px 8px;" onclick="clearInlineChat('img')">リセット</button>
+        </div>
+        <div id="img-chat-box" class="chat-box" style="max-height:160px;">
+          <div class="chat-msg chat-ai">描きたい絵のアイデアを教えてください。「背景に星空を付け足して！」と続けると上のプロンプト欄に自動反映します。</div>
+        </div>
+        <div class="flex">
+          <input id="img-chat-in" type="text" placeholder="例：アニメ風の魔法使いの少女 / それに青い炎を付け足して！" style="margin-bottom:0;" />
+          <button class="bg-green" onclick="sendInlineChat('img')">付け足す</button>
+        </div>
       </div>
 
       <!-- パネル5：お知らせ受信箱 ＆ ギフトコード入力 -->
