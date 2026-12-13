@@ -414,12 +414,11 @@ async function sendInlineChat(target) {
   const text = input.value.trim();
   if (!text) return msg('付け足す内容を入力してください');
 
-  inlineChatHistory[target].push(text);
-  const allIdeas = inlineChatHistory[target].join('、さらに ');
+  const currentPrompt = document.getElementById(target + '-pr').value.trim();
   const box = document.getElementById(target + '-chat-box');
   box.innerHTML += `<div class="chat-msg chat-user">${text}</div>`;
   const loadId = 'inl-' + Date.now();
-  box.innerHTML += `<div id="${loadId}" class="chat-msg chat-ai">🤖 プロンプトを強化して上の入力欄に反映中...</div>`;
+  box.innerHTML += `<div id="${loadId}" class="chat-msg chat-ai">🤖 英語キーワードに変換して付け足し中...</div>`;
   box.scrollTop = box.scrollHeight;
   input.value = '';
 
@@ -430,16 +429,18 @@ async function sendInlineChat(target) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         type: 'chat',
-        prompt: `以下のアイデアをすべて組み込んだ、画像・動画生成AI用の英語プロンプトを1行だけ出力してください（説明文は不要、英語プロンプトのみ出力）：${allIdeas}`
+        prompt: text
       })
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'AI応答エラー');
 
-    const generatedPrompt = data.reply.trim();
-    // 上のプロンプト入力欄に自動でセット！
-    document.getElementById(target + '-pr').value = generatedPrompt;
-    document.getElementById(loadId).innerHTML = `✨ <strong>上のプロンプト欄に自動反映しました！</strong><br><span class="xs">${generatedPrompt}</span>`;
+    const addedEnglish = data.reply.replace(/["'。\.]/g, '').trim();
+    // すでにプロンプトがあれば後ろに確実に付け足す！
+    const updatedPrompt = currentPrompt ? `${currentPrompt}, ${addedEnglish}` : addedEnglish;
+
+    document.getElementById(target + '-pr').value = updatedPrompt;
+    document.getElementById(loadId).innerHTML = `✨ <strong>「${addedEnglish}」を付け足しました！</strong><br><span class="xs">現在: ${updatedPrompt}</span>`;
   } catch (e) {
     document.getElementById(loadId).textContent = 'エラー: ' + e.message;
   }
