@@ -91,12 +91,14 @@ async function sendChat() {
   input.value = '';
 
   try {
-    const res = await fetch('https://workers.dev', {
+    const workerUrl = 'https://' + 'ai-backend.jjjjj-16667.workers.dev';
+    const res = await fetch(workerUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'chat', prompt: combinedPrompt })
     });
     const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'AI応答エラー');
     document.getElementById(loadingId).innerHTML = `✨ <strong>AIの提案：</strong><br>${data.reply}<br><hr style="border-color:#334155;margin:6px 0"><span class="xs">現在の統合指示: 「${combinedPrompt}」</span>`;
   } catch (e) {
     document.getElementById(loadingId).textContent = '通信エラー: ' + e.message;
@@ -224,34 +226,43 @@ async function gen(type) {
   const pr = document.getElementById(type === 'video' ? 'vid-pr' : 'img-pr').value.trim();
   if (!pr) return msg('プロンプトを入力してください');
 
-  msg('⏳ AIが生成中です（10〜20秒ほどかかります）...');
-  const { error } = await sb.from('profiles').update({ credits: prof.credits - model.cost }).eq('id', me.id);
-  if (error) return msg('エラー: ' + error.message);
-  await loadProf();
-
+  msg('⏳ AIが生成中です（10〜20秒ほどかかります）...※失敗時はダイヤは減りません');
   const box = document.getElementById(type === 'video' ? 'vid-res' : 'img-res');
+  const workerUrl = 'https://' + 'ai-backend.jjjjj-16667.workers.dev';
 
-  if (type === 'image') {
-    try {
-      const res = await fetch('https://workers.dev', {
+  try {
+    if (type === 'image') {
+      const res = await fetch(workerUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type: 'image', prompt: pr })
       });
-      if (!res.ok) throw new Error('画像生成に失敗しました');
+      if (!res.ok) throw new Error('画像生成サーバーエラー (' + res.status + ')');
       const blob = await res.blob();
       const imgUrl = URL.createObjectURL(blob);
+
+      await sb.from('profiles').update({ credits: prof.credits - model.cost }).eq('id', me.id);
+      await loadProf();
+
       box.innerHTML = `<p class="xs">✨ [${model.name}] でAI画像生成完了！（-${model.cost}💎）</p><img src="${imgUrl}"><div class="flex" style="margin-top:8px"><button class="bs" onclick="openTab('${imgUrl}','image')">↗ 新しいタブで開く</button><a href="${imgUrl}" download="ai-art.png" class="bp" style="text-decoration:none;padding:8px 14px;border-radius:8px;font-size:13px;">⬇ 保存</a></div>`;
       msg('AI画像生成が完了しました！');
-    } catch (e) {
-      msg('エラー: ' + e.message);
+    } else {
+      const res = await fetch(workerUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'video', prompt: pr })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.videoUrl) throw new Error(data.error || '動画生成に失敗しました');
+
+      await sb.from('profiles').update({ credits: prof.credits - model.cost }).eq('id', me.id);
+      await loadProf();
+
+      box.innerHTML = `<p class="xs">✨ [${model.name}] でAI動画生成完了！（-${model.cost}💎）</p><video src="${data.videoUrl}" controls autoplay loop></video><div class="flex" style="margin-top:8px"><button class="bs" onclick="openTab('${data.videoUrl}','video')">↗ 新しいタブで開く</button><button class="bp" onclick="addPost('${data.videoUrl}','video','[${model.name}] ${pr}')">🌐 SNSに投稿</button></div>`;
+      msg('AI動画生成が完了しました！');
     }
-  } else {
-    mesh.material.color.setHex(Math.random() * 0xffffff);
-    ren.render(scene, cam);
-    const dataUrl = document.getElementById('bg').toDataURL('image/png');
-    box.innerHTML = `<p class="xs">✨ [${model.name}] で生成完了！（-${model.cost}💎）</p><img src="${dataUrl}"><div class="flex" style="margin-top:8px"><button class="bs" onclick="openTab('${dataUrl}','image')">↗ 新しいタブで開く</button><button class="bp" onclick="addPost('${dataUrl}','image','[${model.name}] ${pr}')">🌐 SNSに投稿</button></div>`;
-    msg('生成完了！');
+  } catch (e) {
+    msg('❌ エラー: ' + e.message + '（ダイヤは消費されていません）');
   }
 }
 
@@ -273,6 +284,8 @@ async function loadAdm() {
 
   document.getElementById('adm-ai-list').innerHTML =
     '登録済みAI: ' + (aiModels.map((m) => `${m.name}[${m.type}/${m.cost}💎]`).join(', ') || 'なし');
+  const { data: fbs } = await sb.from('feedbacks').select('*').order('created_at', { ascending: false }).limit(20);
+  document.getElementById('adm-fb-list').innerHTML = (fbs || []).map((f) => `<div style="padding:8px 0;border-bottom:1px solid #334155"><span class="badge">${f.category}</span> <strong>@${f.username}</strong> <span class="xs">${new Date(f.created_at).toLocaleString()}</span><p style="margin:4px 0 0;font-size:13px">${f.message}</p></div>`).join('') || 'まだフィードバックはありません';
 }
 
 async function addAiModel() {
@@ -378,4 +391,65 @@ function init3D() {
   cam.position.z = 30;
   (function loop() { requestAnimationFrame(loop); mesh.rotation.x += 0.003; mesh.rotation.y += 0.005; ren.render(scene, cam); })();
 }
+
+async function sendFeedback() {
+  const category = document.getElementById('fb-cat').value;
+  const message = document.getElementById('fb-msg').value.trim();
+  if (!message) return msg('内容を入力してください');
+  const { error } = await sb.from('feedbacks').insert({
+    user_id: me.id,
+    username: prof.username,
+    category,
+    message
+  });
+  if (error) return msg('送信エラー: ' + error.message);
+  document.getElementById('fb-msg').value = '';
+  msg('📝 運営にフィードバックを送信しました！ありがとうございます！');
+}
+
+let inlineChatHistory = { vid: [], img: [] };
+
+async function sendInlineChat(target) {
+  const input = document.getElementById(target + '-chat-in');
+  const text = input.value.trim();
+  if (!text) return msg('付け足す内容を入力してください');
+
+  inlineChatHistory[target].push(text);
+  const allIdeas = inlineChatHistory[target].join('、さらに ');
+  const box = document.getElementById(target + '-chat-box');
+  box.innerHTML += `<div class="chat-msg chat-user">${text}</div>`;
+  const loadId = 'inl-' + Date.now();
+  box.innerHTML += `<div id="${loadId}" class="chat-msg chat-ai">🤖 プロンプトを強化して上の入力欄に反映中...</div>`;
+  box.scrollTop = box.scrollHeight;
+  input.value = '';
+
+  try {
+    const workerUrl = 'https://' + 'ai-backend.jjjjj-16667.workers.dev';
+    const res = await fetch(workerUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: 'chat',
+        prompt: `以下のアイデアをすべて組み込んだ、画像・動画生成AI用の英語プロンプトを1行だけ出力してください（説明文は不要、英語プロンプトのみ出力）：${allIdeas}`
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'AI応答エラー');
+
+    const generatedPrompt = data.reply.trim();
+    document.getElementById(target + '-pr').value = generatedPrompt;
+    document.getElementById(loadId).innerHTML = `✨ <strong>上のプロンプト欄に自動反映しました！</strong><br><span class="xs">${generatedPrompt}</span>`;
+  } catch (e) {
+    document.getElementById(loadId).textContent = 'エラー: ' + e.message;
+  }
+  box.scrollTop = box.scrollHeight;
+}
+
+function clearInlineChat(target) {
+  inlineChatHistory[target] = [];
+  document.getElementById(target + '-pr').value = '';
+  document.getElementById(target + '-chat-box').innerHTML =
+    '<div class="chat-msg chat-ai">リセットしました！新しいアイデアを入力してください。</div>';
+}
+
 init();
