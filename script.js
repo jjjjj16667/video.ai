@@ -32,7 +32,7 @@ async function init() {
   }
   
   const u = 'https://' + 'fukfqqdsvltlgbavqaxe.supabase.co';
-  const k = 'ここにSupabaseからコピーしたフルのPublishable keyを貼る';
+  const k = 'sb_publishable_B985DE12t0v-5FGp8a6S5A_NKTIGPG3';
   sb = window.supabase.createClient(u, k);
 
   sb.auth.onAuthStateChange(async (_, s) => {
