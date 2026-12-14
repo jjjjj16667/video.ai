@@ -32,7 +32,8 @@ async function init() {
   }
   
   const u = 'https://' + 'fukfqqdsvltlgbavqaxe.supabase.co';
-  const k = 'ここにあなたのsb_publishable_...（Publishable key）を貼り付け';
+  const k = 'sb_publishable_B985DE12t0v-5FGp8a6S5A_NKTIGPG3';
+  sb = window.supabase.createCluent(u,k);
 
   sb.auth.onAuthStateChange(async (_, s) => {
     if (!s) return show('v-auth');
@@ -40,16 +41,6 @@ async function init() {
     await loadProf();
   });
 }
-
-async function loadProf() {
-  const { data: codes } = await sb.from('promo_codes').select('*').order('created_at', { ascending: false });
-  document.getElementById('adm-codes-list').innerHTML =
-    (codes || []).map((c) => `
-      <div class="btw" style="padding:4px 0; border-bottom:1px solid #334155;">
-        <span>🎁 <strong>${c.code}</strong> (+${c.reward}💎 / 使用:${c.used_count})</span>
-        <button class="ba" style="padding:2px 8px; font-size:11px;" onclick="delPromoCode('${c.code}')">削除</button>
-      </div>
-    `).join('') || '発行済みコード: なし';
 
   prof = data;
   document.getElementById('d-name').textContent = '@' + data.username;
@@ -298,6 +289,12 @@ async function loadAdm() {
 
   const { data: codes } = await sb.from('promo_codes').select('*').order('created_at', { ascending: false });
   document.getElementById('adm-codes-list').innerHTML =
+    (codes || []).map((c) => `
+      <div class="btw" style="padding:4px 0; border-bottom:1px solid #334155;">
+        <span>🎁 <strong>${c.code}</strong> (+${c.reward}💎 / 使用:${c.used_count})</span>
+        <button class="ba" style="padding:2px 8px; font-size:11px;" onclick="delPromoCode('${c.code}')">削除</button>
+      </div>
+    `).join('') || '発行済みコード: なし';
     '発行済み: ' + ((codes || []).map((c) => `${c.code}(+${c.reward}💎 / 使用:${c.used_count})`).join(', ') || 'なし');
 
   document.getElementById('adm-ai-list').innerHTML =
@@ -346,6 +343,13 @@ async function createPromoCode() {
   if (error) return msg('作成エラー: ' + error.message);
   document.getElementById('adm-code-str').value = '';
   msg(`🎁 コード「${code}」を作成しました！`);
+  loadAdm();
+}
+
+async function delPromoCode(code) {
+  const { error } = await sb.from('promo_codes').delete().eq('code', code);
+  if (error) return msg('削除エラー: ' + error.message);
+  msg(`🗑️ コード「${code}」を削除しました！`);
   loadAdm();
 }
 
