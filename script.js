@@ -295,7 +295,6 @@ async function loadAdm() {
         <button class="ba" style="padding:2px 8px; font-size:11px;" onclick="delPromoCode('${c.code}')">削除</button>
       </div>
     `).join('') || '発行済みコード: なし';
-    '発行済み: ' + ((codes || []).map((c) => `${c.code}(+${c.reward}💎 / 使用:${c.used_count})`).join(', ') || 'なし');
 
   document.getElementById('adm-ai-list').innerHTML =
     '登録済みAI: ' + (aiModels.map((m) => `${m.name}[${m.type}/${m.cost}💎]`).join(', ') || 'なし');
