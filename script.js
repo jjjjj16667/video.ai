@@ -32,8 +32,8 @@ async function init() {
   }
   
   const u = 'https://' + 'fukfqqdsvltlgbavqaxe.supabase.co';
-  const k = 'sb_publishable_B985DE12t0v-5FGp8a6S5A_NKTIGPG3';
-  sb = window.supabase.createCluent(u,k);
+  const k = 'sb_publishable_B985DE12t0v-5FGp8a6S5A_NKTIG...'; // ※あなたが今貼り付けてあるPublishable keyをそのまま残す
+  sb = window.supabase.createClient(u, k);
 
   sb.auth.onAuthStateChange(async (_, s) => {
     if (!s) return show('v-auth');
@@ -41,6 +41,11 @@ async function init() {
     await loadProf();
   });
 }
+
+async function loadProf() {
+  const { data } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle();
+  if (!data || !data.username) return show('v-onboard');
+  if (data.is_banned) return show('v-ban');
 
   prof = data;
   document.getElementById('d-name').textContent = '@' + data.username;
