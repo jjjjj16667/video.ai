@@ -451,3 +451,4 @@ function clearInlineChat(target) {
 }
 
 init();
+}
