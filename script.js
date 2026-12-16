@@ -244,12 +244,9 @@ async function gen(type) {
       await loadProf();
 
       box.innerHTML = `<p class="xs">✨ [${model.name}] でAI画像生成完了！（-${model.cost}💎）</p><img src="${data.imageUrl}"><div class="flex" style="margin-top:8px"><button class="bs" onclick="openTab('${data.imageUrl}','image')">↗ 新しいタブで開く</button><button class="bp" onclick="addPost('${data.imageUrl}','image','[${model.name}] ${pr}')">🌐 SNSに投稿</button></div>`;
-      msg('AI画像生成が完了しました！');
-    } else {
-      // 完全無料：AI生成イラスト ＋ カメラワーク演出 ＋ オリジナルBGM付き動画生成！
+      msg('AI画像生成が完了しました！');    } else {
       msg('🎬 AIがシーンを描画し、カメラ演出とBGMを合成中です（約8秒かかります）...');
 
-      // 1. まず低燃費AIでプロンプト通りの高画質シーンを生成
       const imgRes = await fetch(workerUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -262,13 +259,11 @@ async function gen(type) {
       baseImg.src = imgData.imageUrl;
       await new Promise((r) => (baseImg.onload = r));
 
-      // 2. 録画用キャンバス準備（16:9 ワイド画面）
       const vCanvas = document.createElement('canvas');
       vCanvas.width = 640;
       vCanvas.height = 360;
       const ctx = vCanvas.getContext('2d');
 
-      // 3. プロンプトに応じたオリジナルBGMを自動生成
       const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       const dest = audioCtx.createMediaStreamDestination();
       const osc = audioCtx.createOscillator();
@@ -282,7 +277,6 @@ async function gen(type) {
       gain.connect(dest);
       osc.start();
 
-      // 4. 映像＋音声をミックスして4秒間録画
       const vStream = vCanvas.captureStream(30);
       const combinedStream = new MediaStream([
         ...vStream.getVideoTracks(),
@@ -295,14 +289,13 @@ async function gen(type) {
       let frame = 0;
       const animTimer = setInterval(() => {
         frame++;
-        const scale = 1 + frame * 0.0018; // 映画のようにゆっくりズームイン
+        const scale = 1 + frame * 0.0018;
         const w = vCanvas.width * scale;
         const h = vCanvas.height * scale;
         const x = (vCanvas.width - w) / 2;
         const y = (vCanvas.height - h) / 2;
         ctx.drawImage(baseImg, x, y, w, h);
 
-        // 光の粒子エフェクト
         ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
         for (let i = 0; i < 12; i++) {
           const px = ((i * 97 + frame * 1.5) % vCanvas.width);
@@ -327,13 +320,18 @@ async function gen(type) {
         setTimeout(() => recorder.stop(), 4000);
       });
 
-      // 5. 成功後に初めてダイヤを引く
       await sb.from('profiles').update({ credits: prof.credits - model.cost }).eq('id', me.id);
       await loadProf();
 
       box.innerHTML = `<p class="xs">✨ [${model.name}] で音声付きAI動画生成完了！（-${model.cost}💎）</p><video src="${videoUrl}" controls autoplay loop></video><div class="flex" style="margin-top:8px"><button class="bs" onclick="openTab('${videoUrl}','video')">↗ 新しいタブで開く</button><button class="bp" onclick="addPost('${videoUrl}','video','[${model.name}] ${pr}')">🌐 SNSに投稿</button></div>`;
       msg('音声付きAI動画の生成が完了しました！');
     }
+  } catch (e) {
+    box.innerHTML = `<p style="color:#fca5a5;">❌ エラー: ${e.message}（ダイヤは消費されていません）</p>`;
+  } finally {
+    btn.disabled = false;
+  }
+}
 
 　　　// 開発者ツール
 async function loadAdm() {
