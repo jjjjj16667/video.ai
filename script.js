@@ -231,94 +231,17 @@ async function gen(type) {
 
   try {
     if (type === 'image') {
-      msg('⏳ 無料AIが画像を生成中です...');
-      const res = await fetch(workerUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'image', prompt: pr })
-      });
-      const data = await res.json();
-      if (!res.ok || !data.imageUrl) throw new Error(data.error || '画像生成に失敗しました');
+      msg('🎨 自作AIアートエンジンで高画質イラストを描画中...');
+      const imageUrl = await window.CustomAIEngine.generateImage(pr);
 
       await sb.from('profiles').update({ credits: prof.credits - model.cost }).eq('id', me.id);
       await loadProf();
 
-      box.innerHTML = `<p class="xs">✨ [${model.name}] でAI画像生成完了！（-${model.cost}💎）</p><img src="${data.imageUrl}"><div class="flex" style="margin-top:8px"><button class="bs" onclick="openTab('${data.imageUrl}','image')">↗ 新しいタブで開く</button><button class="bp" onclick="addPost('${data.imageUrl}','image','[${model.name}] ${pr}')">🌐 SNSに投稿</button></div>`;
-      msg('AI画像生成が完了しました！');    } else {
-      msg('🎬 AIがシーンを描画し、カメラ演出とBGMを合成中です（約8秒かかります）...');
-
-      const imgRes = await fetch(workerUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'image', prompt: pr + ', cinematic wide shot, movie scene' })
-      });
-      const imgData = await imgRes.json();
-      if (!imgRes.ok || !imgData.imageUrl) throw new Error(imgData.error || '映像ベース生成に失敗しました');
-
-      const baseImg = new Image();
-      baseImg.src = imgData.imageUrl;
-      await new Promise((r) => (baseImg.onload = r));
-
-      const vCanvas = document.createElement('canvas');
-      vCanvas.width = 640;
-      vCanvas.height = 360;
-      const ctx = vCanvas.getContext('2d');
-
-      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const dest = audioCtx.createMediaStreamDestination();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(220, audioCtx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(330, audioCtx.currentTime + 2);
-      osc.frequency.exponentialRampToValueAtTime(261.6, audioCtx.currentTime + 4);
-      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
-      osc.connect(gain);
-      gain.connect(dest);
-      osc.start();
-
-      const vStream = vCanvas.captureStream(30);
-      const combinedStream = new MediaStream([
-        ...vStream.getVideoTracks(),
-        ...dest.stream.getAudioTracks()
-      ]);
-      const recorder = new MediaRecorder(combinedStream, { mimeType: 'video/webm' });
-      const chunks = [];
-      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
-
-      let frame = 0;
-      const animTimer = setInterval(() => {
-        frame++;
-        const scale = 1 + frame * 0.0018;
-        const w = vCanvas.width * scale;
-        const h = vCanvas.height * scale;
-        const x = (vCanvas.width - w) / 2;
-        const y = (vCanvas.height - h) / 2;
-        ctx.drawImage(baseImg, x, y, w, h);
-
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-        for (let i = 0; i < 12; i++) {
-          const px = ((i * 97 + frame * 1.5) % vCanvas.width);
-          const py = ((i * 53 + Math.sin(frame * 0.05 + i) * 20 + vCanvas.height) % vCanvas.height);
-          ctx.beginPath();
-          ctx.arc(px, py, 2, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }, 33);
-
-      const videoUrl = await new Promise((resolve) => {
-        recorder.onstop = () => {
-          clearInterval(animTimer);
-          osc.stop();
-          audioCtx.close();
-          const blob = new Blob(chunks, { type: 'video/webm' });
-          const reader = new FileReader();
-          reader.onloadend = () => resolve(reader.result);
-          reader.readAsDataURL(blob);
-        };
-        recorder.start();
-        setTimeout(() => recorder.stop(), 4000);
-      });
+      box.innerHTML = `<p class="xs">✨ [${model.name}] で生成完了！（-${model.cost}💎）</p><img src="${imageUrl}" alt="AI"><div class="flex" style="margin-top:8px"><button class="bs" onclick="openTab('${imageUrl}','image')">↗ 新しいタブで開く</button><button class="bp" onclick="addPost('${imageUrl}','image','[${model.name}] ${pr}')">🌐 SNSに投稿</button></div>`;
+      msg('画像生成が完了しました！');
+    } else {
+      msg('🎬 自作AIエンジンでアニメーション＆BGM作曲をレンダリング中（4秒）...');
+      const videoUrl = await window.CustomAIEngine.generateVideo(pr);
 
       await sb.from('profiles').update({ credits: prof.credits - model.cost }).eq('id', me.id);
       await loadProf();
@@ -326,12 +249,6 @@ async function gen(type) {
       box.innerHTML = `<p class="xs">✨ [${model.name}] で音声付きAI動画生成完了！（-${model.cost}💎）</p><video src="${videoUrl}" controls autoplay loop></video><div class="flex" style="margin-top:8px"><button class="bs" onclick="openTab('${videoUrl}','video')">↗ 新しいタブで開く</button><button class="bp" onclick="addPost('${videoUrl}','video','[${model.name}] ${pr}')">🌐 SNSに投稿</button></div>`;
       msg('音声付きAI動画の生成が完了しました！');
     }
-  } catch (e) {
-    box.innerHTML = `<p style="color:#fca5a5;">❌ エラー: ${e.message}（ダイヤは消費されていません）</p>`;
-  } finally {
-    btn.disabled = false;
-  }
-}
 
 　　　// 開発者ツール
 async function loadAdm() {
