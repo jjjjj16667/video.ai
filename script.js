@@ -249,6 +249,12 @@ async function gen(type) {
       box.innerHTML = `<p class="xs">✨ [${model.name}] で音声付きAI動画生成完了！（-${model.cost}💎）</p><video src="${videoUrl}" controls autoplay loop></video><div class="flex" style="margin-top:8px"><button class="bs" onclick="openTab('${videoUrl}','video')">↗ 新しいタブで開く</button><button class="bp" onclick="addPost('${videoUrl}','video','[${model.name}] ${pr}')">🌐 SNSに投稿</button></div>`;
       msg('音声付きAI動画の生成が完了しました！');
     }
+      } catch (e) {
+    box.innerHTML = `<p style="color:#fca5a5;">❌ エラー: ${e.message}（ダイヤは消費されていません）</p>`;
+  } finally {
+    btn.disabled = false;
+  }
+}
 
 　　　// 開発者ツール
 async function loadAdm() {
@@ -451,4 +457,3 @@ function clearInlineChat(target) {
 }
 
 init();
-}
