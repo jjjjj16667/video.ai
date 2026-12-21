@@ -229,11 +229,21 @@ window.CustomAIEngine = {
     canvas.width = 768;
     canvas.height = 432;
     const ctx = canvas.getContext('2d');
-
-    // Web Audio API でプロンプトのスケールに合わせた自動作曲メロディを生成
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const dest = audioCtx.createMediaStreamDestination();
-    const notes = spec.scaleNotes;
+ 
+    // 2. ガチのText-to-Video動画生成AI呼び出し（Hugging Face LTX-Video 連携）
+  async generateVideo(prompt) {
+    const workerUrl = 'https://workers.dev';
+    const res = await fetch(workerUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'video', prompt })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.videoUrl) {
+      throw new Error(data.error || 'AI動画生成に失敗しました');
+    }
+    return data.videoUrl;
+  }
 
     let step = 0;
     const playNote = () => {
