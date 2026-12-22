@@ -1,6 +1,6 @@
-const WORKER_URL = 'https://workers.dev';
+const WORKER_URL = 'https://video-ai.jjjjj-16667.workers.dev/';
 
-const AIEngine = {
+window.AIEngine = {
   // 1. 高画質画像生成AI（FLUX）
   async generateImage(prompt) {
     let engPrompt = prompt;
@@ -44,5 +44,3 @@ const AIEngine = {
     return (data && data.reply) ? data.reply : prompt;
   }
 };
-
-window.AIEngine = AIEngine;
