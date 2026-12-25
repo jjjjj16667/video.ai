@@ -1,4 +1,16 @@
 const WORKER_URL = 'https://' + 'ai-backend.jjjjj-16667.workers.dev';
+const VIDEO_API_URL = window.AI_VIDEO_API_URL || '';
+
+async function getVideoAccessToken() {
+  if (typeof sb === 'undefined' || !sb || !sb.auth) {
+    throw new Error('Supabase認証を初期化できません。ログインし直してください');
+  }
+  const { data, error } = await sb.auth.getSession();
+  if (error) throw new Error(`認証情報を取得できません: ${error.message}`);
+  const token = data && data.session && data.session.access_token;
+  if (!token) throw new Error('動画APIを使うにはログインが必要です');
+  return token;
+}
 
 const EngineImpl = {
   // 1. 高画質画像生成AI（FLUX）
@@ -22,11 +34,15 @@ const EngineImpl = {
     return 'https://' + 'image.pollinations.ai/prompt/' + encoded + '?width=1024&height=1024&model=flux&seed=' + seed + '&nologo=true';
   },
 
-  // 2. 動画生成AI（Cloudflare Worker 連携）
+  // 2. 動画生成API（設定された場合は新API、未設定なら既存Worker）
   async generateVideo(prompt) {
-    const res = await fetch(WORKER_URL, {
+    const headers = { 'Content-Type': 'application/json' };
+    if (VIDEO_API_URL) {
+      headers.Authorization = `Bearer ${await getVideoAccessToken()}`;
+    }
+    const res = await fetch(VIDEO_API_URL || WORKER_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ type: 'video', prompt })
     });
     const text = await res.text();
