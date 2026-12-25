@@ -19,7 +19,7 @@ const EngineImpl = {
 
     const seed = Math.floor(Math.random() * 1000000);
     const encoded = encodeURIComponent(engPrompt + ', masterpiece, ultra detailed, 8k');
-    return `https://pollinations.ai{encoded}?width=1024&height=1024&model=flux&seed=${seed}&nologo=true`;
+    return 'https://' + 'image.pollinations.ai/prompt/' + encoded + '?width=1024&height=1024&model=flux&seed=' + seed + '&nologo=true';
   },
 
   // 2. 動画生成AI（Cloudflare Worker 連携）
@@ -37,7 +37,7 @@ const EngineImpl = {
     try {
       data = JSON.parse(text);
     } catch (e) {
-      throw new Error(`サーバー応答エラー (HTTP ${res.status}): ${text.slice(0, 80)}`);
+      throw new Error(`JSON以外の応答 (HTTP ${res.status}): ${text.slice(0, 80)}`);
     }
     if (!res.ok || !data || !data.videoUrl) {
       throw new Error((data && data.error) || 'AI動画生成に失敗しました');
