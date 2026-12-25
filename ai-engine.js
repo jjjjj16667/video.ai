@@ -1,4 +1,4 @@
-const WORKER_URL = 'https://video-ai.jjjjj-16667.workers.dev/';
+const WORKER_URL = 'https://' + 'ai-backend.jjjjj-16667.workers.dev';
 
 const EngineImpl = {
   // 1. 高画質画像生成AI（FLUX）
@@ -10,8 +10,11 @@ const EngineImpl = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type: 'chat', prompt })
       });
-      const chatData = await chatRes.json();
-      if (chatData && chatData.reply) engPrompt = chatData.reply;
+      const text = await chatRes.text();
+      if (text) {
+        const chatData = JSON.parse(text);
+        if (chatData && chatData.reply) engPrompt = chatData.reply;
+      }
     } catch (e) {}
 
     const seed = Math.floor(Math.random() * 1000000);
@@ -19,14 +22,23 @@ const EngineImpl = {
     return `https://pollinations.ai{encoded}?width=1024&height=1024&model=flux&seed=${seed}&nologo=true`;
   },
 
-  // 2. ガチのText-to-Video動画生成AI（Hugging Face LTX-Video 連携）
+  // 2. 動画生成AI（Cloudflare Worker 連携）
   async generateVideo(prompt) {
     const res = await fetch(WORKER_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'video', prompt })
     });
-    const data = await res.json();
+    const text = await res.text();
+    if (!text) {
+      throw new Error(`サーバーからの応答が空です (HTTP ${res.status})`);
+    }
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (e) {
+      throw new Error(`サーバー応答エラー (HTTP ${res.status}): ${text.slice(0, 80)}`);
+    }
     if (!res.ok || !data || !data.videoUrl) {
       throw new Error((data && data.error) || 'AI動画生成に失敗しました');
     }
@@ -40,7 +52,9 @@ const EngineImpl = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'chat', prompt })
     });
-    const data = await res.json();
+    const text = await res.text();
+    if (!text) return prompt;
+    const data = JSON.parse(text);
     return (data && data.reply) ? data.reply : prompt;
   }
 };
