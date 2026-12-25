@@ -21,15 +21,25 @@ async function authenticate(request, env) {
     return { error: 'auth_not_configured', status: 503 };
   }
 
-  const response = await fetch(`${env.SUPABASE_URL.replace(/\/+$/, '')}/auth/v1/user`, {
-    headers: {
-      apikey: env.SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${match[1]}`
-    }
-  });
+  let response;
+  try {
+    response = await fetch(`${env.SUPABASE_URL.replace(/\/+$/, '')}/auth/v1/user`, {
+      headers: {
+        apikey: env.SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${match[1]}`
+      }
+    });
+  } catch (error) {
+    return { error: 'auth_service_unreachable', status: 502 };
+  }
   if (!response.ok) return { error: 'invalid_session', status: 401 };
 
-  const user = await response.json();
+  let user;
+  try {
+    user = await response.json();
+  } catch (error) {
+    return { error: 'auth_service_invalid_response', status: 502 };
+  }
   if (!user || user.id !== env.ALLOWED_USER_ID) {
     return { error: 'user_not_allowed', status: 403 };
   }
@@ -39,16 +49,17 @@ async function authenticate(request, env) {
 export default {
   async fetch(request, env) {
     const headers = corsHeaders(request, env);
+    const url = new URL(request.url);
+
+    if (request.method === 'GET' && url.pathname === '/health') {
+      return json({ ok: true }, 200, headers);
+    }
+
     const origin = request.headers.get('Origin');
     if (!env.APP_ORIGIN || origin !== env.APP_ORIGIN) {
       return json({ error: 'origin_not_allowed' }, 403, headers);
     }
-
-    const url = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
-    if (request.method === 'GET' && url.pathname === '/health') {
-      return json({ ok: true }, 200, headers);
-    }
     if (request.method !== 'POST' || (url.pathname !== '/' && url.pathname !== '/api/video')) {
       return json({ error: 'not_found' }, 404, headers);
     }
