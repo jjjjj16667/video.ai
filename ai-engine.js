@@ -1,40 +1,47 @@
 const WORKER_URL = 'https://' + 'ai-backend.jjjjj-16667.workers.dev';
 
 const EngineImpl = {
-  // 共通：日本語プロンプトを英語に翻訳・拡張
-  async translatePrompt(prompt) {
+  async callWorker(payload) {
+    const res = await fetch(WORKER_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const text = await res.text();
+    if (!text) throw new Error(`サーバーからの応答が空です (${res.status})`);
+    const data = JSON.parse(text);
+    if (!res.ok || data.error) {
+      throw new Error(data.error || `APIエラー (${res.status})`);
+    }
+    return data;
+  },
+
+  // 1. 日本語プロンプト翻訳・チャット
+  async chat(prompt) {
     try {
-      const res = await fetch(WORKER_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'chat', prompt })
-      });
-      const text = await res.text();
-      if (text) {
-        const data = JSON.parse(text);
-        if (data && data.reply) return data.reply;
-      }
-    } catch (e) {}
-    return prompt;
+      const data = await this.callWorker({ type: 'chat', prompt });
+      return data.reply || prompt;
+    } catch (e) {
+      return prompt;
+    }
   },
 
-  // 1. 高画質画像生成AI（完全無料・FLUX）
+  // 2. 高画質画像生成（45秒クールダウンなし）
   async generateImage(prompt) {
-    const engPrompt = await this.translatePrompt(prompt);
-    const seed = Math.floor(Math.random() * 1000000);
-    const encoded = encodeURIComponent(engPrompt + ', masterpiece, ultra detailed, 8k');
-    return 'https://' + 'image.pollinations.ai/prompt/' + encoded + '?width=1024&height=1024&model=flux&seed=' + seed + '&nologo=true';
+    const engPrompt = await this.chat(prompt);
+    const data = await this.callWorker({ type: 'image', prompt: engPrompt });
+    if (!data.imageUrl) throw new Error('画像データの取得に失敗しました');
+    return data.imageUrl;
   },
 
-  // 2. 動画生成AI（完全無料・AI画像＋カメラワーク＆BGM合成）
+  // 3. 動画生成（45秒クールダウンなし・高画質AI画像＋カメラワーク＆BGM合成）
   async generateVideo(prompt) {
     const imageUrl = await this.generateImage(prompt);
 
     const img = new Image();
-    img.crossOrigin = 'anonymous';
     await new Promise((resolve, reject) => {
       img.onload = resolve;
-      img.onerror = () => reject(new Error('AI画像の読み込みに失敗しました'));
+      img.onerror = () => reject(new Error('ベース画像の読み込みに失敗しました'));
       img.src = imageUrl;
     });
 
@@ -113,11 +120,6 @@ const EngineImpl = {
 
     requestAnimationFrame(renderFrame);
     return await recordingDone;
-  },
-
-  // 3. チャット
-  async chat(prompt) {
-    return await this.translatePrompt(prompt);
   }
 };
 
