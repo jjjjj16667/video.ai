@@ -1,5 +1,5 @@
 const WORKER_URL = 'https://' + 'ai-backend.jjjjj-16667.workers.dev';
-const COLAB_VIDEO_URL = 'https://' + 'camping-show-animals-nine.trycloudflare.com';
+const COLAB_VIDEO_URL = 'https://camping-show-animals-nine.trycloudflare.com';
 
 const EngineImpl = {
   async callWorker(payload) {
