@@ -1,5 +1,6 @@
 const WORKER_URL = 'https://' + 'ai-backend.jjjjj-16667.workers.dev';
-const COLAB_VIDEO_URL = 'https://camping-show-animals-nine.trycloudflare.com';
+// 👇 新しく発行された Colab のURLに書き換える
+const COLAB_VIDEO_URL = 'https://rca-split-technical-adapted.trycloudflare.com';
 
 const EngineImpl = {
   async callWorker(payload) {
@@ -35,21 +36,31 @@ const EngineImpl = {
     return data.imageUrl;
   },
 
-  // 3. Google Colab 無料GPUによるガチの動画生成AI（Text-to-Video）
+  // 3. Google Colab 無料GPU（タイムアウトゼロ・非同期ジョブ方式）
   async generateVideo(prompt) {
     const engPrompt = await this.chat(prompt);
-    const res = await fetch(COLAB_VIDEO_URL + '/generate-video', {
+
+    const startRes = await fetch(COLAB_VIDEO_URL + '/start-video', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ prompt: engPrompt })
     });
-    const text = await res.text();
-    if (!text) throw new Error('Colabサーバーからの応答が空です');
-    const data = JSON.parse(text);
-    if (!res.ok || !data.videoUrl) {
-      throw new Error(data.error || 'Colab動画生成エラー');
+    if (!startRes.ok) throw new Error('Colab受付エラー (' + startRes.status + ')');
+    const { jobId } = await startRes.json();
+
+    // 3秒ごとに完成を確認（最大3分）
+    for (let i = 0; i < 60; i++) {
+      await new Promise(r => setTimeout(r, 3000));
+      const checkRes = await fetch(COLAB_VIDEO_URL + '/check-video/' + jobId);
+      const statusData = await checkRes.json();
+      if (statusData.status === 'done' && statusData.videoUrl) {
+        return statusData.videoUrl;
+      }
+      if (statusData.status === 'error') {
+        throw new Error('Colab生成エラー: ' + statusData.error);
+      }
     }
-    return data.videoUrl;
+    throw new Error('動画生成がタイムアウトしました');
   }
 };
 
