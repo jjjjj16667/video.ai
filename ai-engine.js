@@ -1,4 +1,5 @@
 const WORKER_URL = 'https://' + 'ai-backend.jjjjj-16667.workers.dev';
+const COLAB_VIDEO_URL = 'https://' + 'camping-show-animals-nine.trycloudflare.com';
 
 const EngineImpl = {
   async callWorker(payload) {
@@ -34,11 +35,20 @@ const EngineImpl = {
     return data.imageUrl;
   },
 
-  // 3. 本物の動画生成AI（Text-to-Video API）
+  // 3. Google Colab 無料GPUによるガチの動画生成AI（Text-to-Video）
   async generateVideo(prompt) {
     const engPrompt = await this.chat(prompt);
-    const data = await this.callWorker({ type: 'video', prompt: engPrompt });
-    if (!data.videoUrl) throw new Error('動画データの取得に失敗しました');
+    const res = await fetch(COLAB_VIDEO_URL + '/generate-video', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: engPrompt })
+    });
+    const text = await res.text();
+    if (!text) throw new Error('Colabサーバーからの応答が空です');
+    const data = JSON.parse(text);
+    if (!res.ok || !data.videoUrl) {
+      throw new Error(data.error || 'Colab動画生成エラー');
+    }
     return data.videoUrl;
   }
 };
