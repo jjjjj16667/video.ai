@@ -1,6 +1,6 @@
 const WORKER_URL = 'https://' + 'ai-backend.jjjjj-16667.workers.dev';
 // 👇 新しく発行された Colab のURLに書き換える
-const COLAB_VIDEO_URL = 'https://rca-split-technical-adapted.trycloudflare.com/;
+const COLAB_VIDEO_URL = 'https://rca-split-technical-adapted.trycloudflare.com/';
 
 const EngineImpl = {
   async callWorker(payload) {
